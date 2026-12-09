@@ -5,11 +5,23 @@ Run corners, hold blocks, build a crew and work the Trap Phone. **Story mode onl
 ## Download
 Grab **ZoeLife-Build9.zip** from [Releases](../../releases). The source is in `ZoeLife-Build9-source.zip`.
 
-## Install
-1. Unzip and copy the `Larp` folder over your game's `Larp` folder (it adds `bin\shvi\shvi_core.dll`, the plugin, settings and the phone fonts).
-2. Start the game. Read `ZoeLife-Guide.pdf` for every key and feature.
+## Install (one click)
+You need **Larp** installed first.
+1. Unzip **ZoeLife-Build9.zip** anywhere (don't run it from inside the zip).
+2. Close the game, then double-click **Install ZoeLife.bat**. It finds your Larp folder, backs up what it replaces, and installs the ScriptHook loader, the mod, settings and phone fonts. Updating keeps your saves.
+3. Start the game with Larp. You'll see **"ZoeLife loaded"**, and new players get a step-by-step **Getting Started** guide.
+
+Didn't load before? Earlier zips were missing the ScriptHook loader. Re-download and run the installer. Uninstall with **Uninstall ZoeLife.bat**. Full guide: `ZoeLife-Guide.pdf`.
 
 **Main keys:** F11 open a corner · F5 Trap Phone · F3 scout a spot · F9 menu · F8 Tal KB · PgUp switch product · PgDn re-up.
+
+## Latest update
+- One-click installer (fixes "plugin won't load")
+- Getting Started guide: 6 steps from Boobie to your first sale, works with any character
+- Buy baggies at any gas station: stand there and press G / D-pad Right
+- F9 menu sorted into categories (Street, Plugs & Supply, Money, Gang & Crew, Real Estate, Flips & Side Hustles, Map & GPS, Player, Settings)
+- Phone fits every screen shape and size; scrolling no longer skips
+- New ZoeLife logo in the menu and on the phone
 
 ## Build 9 highlights
 - Your crew holds your blocks and collects money every minute
@@ -18,7 +30,7 @@ Grab **ZoeLife-Build9.zip** from [Releases](../../releases). The source is in `Z
 - M0 no longer required
 
 ## Report bugs
-Open an [issue](../../issues) with what you did, the time it happened, and these files from `Larp\bin\shvi\`: `shvi.log` and, for crashes, the crash report.
+Open an [issue](../../issues) with what you did, the time it happened, and these files from `Larp\bin\shvi\`: `shvi.log` and, for crashes, the crash report. Install problems: attach `ZoeLife-install.log` (next to the installer).
 
 ## Credits & licenses
 - Built on **ScriptHook VI** (GPL-3.0) — see `LICENSE-ScriptHookVI-GPL3.txt`; our modified source ships in the source zip.
