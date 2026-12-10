@@ -65,7 +65,7 @@ struct Life {
     bool tipsOn = true;                      // hot tips every 10-15 minutes
     bool r3BlockLook = true;                 // holding R3 on foot doesn't turn the camera (look-behind)
     // laundering: street cash (g_set.earnings) is dirty; Yaz washes it into clean
-    bool dirtyOn = true;
+    bool dirtyOn = false;  // off: sale cash goes to your wallet (on: only money Yaz washed does)
     long long clean = 0, washed = 0;
     long long yazWash = 0;                   // dirty cash Yaz is washing
     bool yazSet = false;                     // Yaz has a spot (F9 > Money > Yaz > Meet Yaz Here)
@@ -1919,7 +1919,10 @@ bool HasInputs(int i, int r) {
 
 void StartBatch(int i, int r) {
     const Recipe& x = kRecipes[r];
-    if (!g_set.props[i].owned || !AtProperty(i)) { Help("Be at a property you own to start a batch.", 3000); return; }
+    // Cooking only happens at home (your safe house); the batch lands in this property's stash.
+    if (!g_set.props[i].owned) { Help("You don't own this property.", 3000); return; }
+    if (!g_life.homeSet) { Help("~y~Set your safe house first.~s~ Stand inside it and pick F9 > Player > Set Home Here. You cook there.", 6000); return; }
+    if (Dist(g_pos, V(g_life.homeX, g_life.homeY, g_life.homeZ)) > 30.0f) { Help("~y~Go home to cook.~s~ Crafting only happens at your safe house.", 4000); return; }
     if (g_kit.cook[i] >= 0) { Help("The kitchen's busy. Wait for this batch.", 3000); return; }
     if (g_set.props[i].level[corner::Lab] < x.lab) { Help(Fmt("%s needs a Lab upgrade here.", x.name), 3000); return; }
     if (!HasInputs(i, r)) { Help(Fmt("Need %s.", RecipeNeeds(r).c_str()), 4000); return; }
@@ -1983,7 +1986,7 @@ void BuildKitchenMenu(ui::Menu& m, ui::Page& root, ui::Page& loc, ui::Page& stas
     root.Submenu("Crafting: What You Need", craft).Tag(ready ? Fmt("%d READY", ready) : "", kGreen)
         .Hint("What each product takes, what you've got, and where to buy the rest. Cook at a property you own.");
     if (g_life.locStage >= 3) loc.Submenu("Crafting: What You Need", craft);
-    craft.Button("How It Works", [] {}).Hint("1. Get the ingredients below.  2. Go to a property you own.  3. Real Estate > that property > Kitchen > Start.  It lands in that property's stash when it's done.");
+    craft.Button("How It Works", [] {}).Hint("1. Get the ingredients below.  2. Go home to your safe house (F9 > Player > Set Home Here, once).  3. Real Estate > a property you own > Kitchen > Start.  It lands in that property's stash when it's done.");
     for (int r = 0; r < kRecipeCount; ++r) {
         const Recipe& x = kRecipes[r];
         craft.Section(Fmt("%s = %d %s, %d MIN%s", x.name, x.outUnits, g_set.rules[x.out].name, x.minutes, x.lab ? ", NEEDS LAB" : ""));

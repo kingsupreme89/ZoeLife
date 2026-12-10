@@ -414,7 +414,7 @@ void InitAudio() {
 }
 
 // ---- notifications: a queue of glass banners, ~3 s each, drawn on the phone or (closed) top-right ----------
-constexpr ULONGLONG kBannerMs = 3000;
+constexpr ULONGLONG kBannerMs = 5000;
 void Notify(int kind, const std::string& from, const std::string& body) {
     if (g.banners.size() >= 6) g.banners.erase(g.banners.begin() + 1);  // keep the one showing, drop the oldest waiting
     g.banners.push_back({std::clamp(kind, 0, 3), from, body});
@@ -2529,6 +2529,8 @@ void IPhoneStep() {
             if (gt != lastGt || !gtSince) { lastGt = gt; gtSince = t; }
             nowPaused = t - gtSince >= 250;
         }
+        g_gamePaused = nowPaused;
+        if (nowPaused && g_menu && g_menu->IsOpen()) { g_menu->SetOpen(false); g_dirty = true; }  // F9 menu away too
         if (nowPaused != paused) { paused = nowPaused; ip::Logf(paused ? "pause menu up: phone away, input ignored" : "pause menu closed"); }
         if (paused) {
             ip::g_keys = 0; ip::g_toggle = false; ip::g_wheelPad = false;

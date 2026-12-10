@@ -134,6 +134,7 @@ bool IPhoneOpen();
 bool IPhoneWheelUp();
 void IPhoneQ(bool down);
 void IPhoneWheelPad();
+std::atomic<bool> g_gamePaused{false};  // pause menu / map up: every mod key and D-pad press is ignored
 void IPhoneToggle();
 void IPhoneScout(const Vec3& at, float heading, const std::string& area, unsigned interior);
 void IPhoneKey(unsigned k);
@@ -156,7 +157,7 @@ void PhoneText(const std::string& sender, const std::string& body, int ms) {
     g_phoneMsgs.push_back(PhoneMsg{sender, body, now});
     if (g_phoneMsgs.size() > 4) g_phoneMsgs.erase(g_phoneMsgs.begin());
     const ULONGLONG until = now + static_cast<ULONGLONG>(ms < 4000 ? 4000 : ms);
-    if (until > g_phoneHideAt) g_phoneHideAt = until;
+    (void)until;  // texts show as a banner at the top right now; the phone no longer slides up by itself
     g_phoneBuzzAt = now;
     IPhoneOnText(sender, body);
     if (IPhoneOpen()) g_phoneHideAt = 0;  // the big phone shows it
@@ -1674,7 +1675,7 @@ int g_menuProduct = 0;
 // pocket, then whatever is left goes back on the next tick.
 bool g_takeWorks = false;   // a removal has been seen to lower the balance this session
 bool g_takeFails = false;   // a removal was refused this session: deposit-only from then on
-int g_keepCash = 1000;      // deposit-only: this much stays as drug money for re-ups (saved in the life file)
+int g_keepCash = 200;       // deposit-only: this much stays as drug money for re-ups (saved in the life file)
 int g_moneyFailMs = -100000;
 
 bool WashOn();             // corner_life.inc: street cash is dirty, clean money comes from the wash
@@ -4258,6 +4259,7 @@ void PollPad() {
     if (!xpad && g_dsOn) { now = g_dsButtons; xpad = true; }  // DualSense, read directly
     if (!xpad) now = PadFromGame();  // last resort: the game's controls
     now = PadDebounce(now);
+    if (g_gamePaused) { g_padPrev = now; return; }  // the map's up: the D-pad belongs to the game
     const ULONGLONG rt = GetTickCount64();  // repeat clock
     const WORD pressed = now & ~g_padPrev;
     const bool menuOpen = g_menu && g_menu->IsOpen();
@@ -4388,6 +4390,7 @@ void BlockGameControls() {
 void OnKey(std::uint32_t vk, int down, void*) {
     static bool held[256] = {};
     static ULONGLONG heldAt[256] = {};
+    if (g_gamePaused && down) return;  // pause menu / map: keys are the game's
     if (g_input) ui::InputQueue::OnKey(vk, down, g_input.get());
     if (vk >= 256) return;
     // A key-up lost to alt-tab left the key "held" and swallowed its next real press: OS auto-repeat

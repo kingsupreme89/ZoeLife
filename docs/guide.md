@@ -29,6 +29,10 @@ ewlife-backup, and the Getting Started guide comes back on.
 - **Studio.** In the Jack of Hearts club booth, stand at the mic and press G (D-pad Right) to record a track: a few rep and some stream money into your wallet. One track every 8 minutes.
 - **Drop-off clients come out.** At a drop-off, someone nearby walks up to you and you face each other before the hand-off.
 - **Test Hand Position** (Debug / Test): logs where the right hand is, so hand-off props can stay in hands. The bone can be set with hand_bone= in zoelife.ini.
+- **Sale money goes to your wallet.** Dirty Money is now off by default, so street cash goes straight into your real wallet (all but $200 kept for re-ups; change it in F9 > Money). Turn Dirty Money on to make Yaz wash it first.
+- **Map open = mod paused.** While the pause menu or map is up, the D-pad and keys do nothing in the mod, and the F9 menu closes.
+- **Texts are banners.** New texts show as a pop-up at the top right for 5 seconds instead of the phone sliding up.
+- **Cook at home.** Kitchen batches only start at your safe house. Set it once: stand inside and pick F9 > Player > Set Home Here.
 - **Book bag.** Big hand-offs use the book bag (rucksack) instead of the duffel.
 - Not yet tested in game.
 
