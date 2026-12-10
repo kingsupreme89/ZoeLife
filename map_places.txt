@@ -1,0 +1,152 @@
+Gyms & Fitness         | Dynamix Fitness                    |     -367     1511 | Dynamix Fitness gym interior in North Mainland Vice City
+Gyms & Fitness         | Venus Fitness                      |     1600      366 | Venus Fitness beachfront gym in South Beach
+Gyms & Fitness         | Ajax Gym                           |     1408     1776 | Ajax Gym in North Beach
+Gyms & Fitness         | Zenith                             |     -818     -567 | Zenith fitness studio in Downtown Vice City
+Vehicle Fences & Chop  | Slator Towing (Chop Shop)          |    -1436    -1347 | Vehicle chop shop & towing yard in Southside Vice City
+Vehicle Fences & Chop  | Waste Services (Vehicle Fence)     |    -2375     2515 | Industrial vehicle fence & recycling facility
+Vehicle Fences & Chop  | Leonida Auto World                 |    -2642      826 | Auto dealership & vehicle fence in Industrial District
+Vehicle Fences & Chop  | Watkins Auto Parts                 |    -6451     3273 | Port Gellhorn auto parts & fence shop
+Vehicle Fences & Chop  | Brian's Marina                     |    -2519    -5888 | Key Lento marina & fence dockyard
+Vehicle Fences & Chop  | Buddy's Auto Scrap                 |    -2502      607 | Auto scrap & salvage yard in Vice City Industrial
+Vehicle Fences & Chop  | Wyman's Auto Salvage               |    -5982     -177 | Rural auto salvage yard in Western Leonida
+Vehicle Fences & Chop  | Andrews Antiques (Fence)           |    -6846      189 | High-value antiques fence in Western Leonida
+Vehicle Fences & Chop  | Tropik Haze (Fence)                |    -1216       84 | Little Cuba contraband fence storefront
+Vehicle Fences & Chop  | Hoopla Construction (Fence)        |     1950     1745 | North Beach construction depot & fence
+Customs & Mod Shops    | Rideout Customs                    |     -864      964 | Custom vehicle shop in Vice City Midtown
+Customs & Mod Shops    | Vice Vinyl                         |     -401     1674 | Wrap, livery & custom mod shop in North Mainland
+Customs & Mod Shops    | Stockyard Speedshop                |     -250     1947 | Hot rod & muscle car speedshop in North Vice City
+Customs & Mod Shops    | Vice Auto Customs                  |    -1621      412 | Vice Auto Customs import tuner workshop
+Customs & Mod Shops    | Lowballers Customs                 |    -2234      298 | Lowrider & custom car workshop in Industrial District
+Customs & Mod Shops    | Euroform Automotive                |    -1166     -135 | European exotic car workshop in Little Cuba
+Customs & Mod Shops    | Two Wheel Fury Motorsports         |    -2074    -2098 | Motorcycle customizer in Southside Vice City
+Customs & Mod Shops    | Capri Classic                      |    -6638     -149 | Classic American muscle mod garage
+Customs & Mod Shops    | Whisler Motorsport                 |    -6417     2586 | Raceway motorsport tuning garage near Port Gellhorn
+Customs & Mod Shops    | Dirt Merchants                     |    -6403     2788 | Off-road & custom garage in Port Gellhorn
+Customs & Mod Shops    | Wasteland Off-Road                 |    -6306     4216 | Heavy off-road customizer in North Port Gellhorn
+Customs & Mod Shops    | Coastal Auto Care                  |    -3093    -6608 | Leonida Keys coastal auto & scooter mod shop
+Customs & Mod Shops    | New Wave Customs                   |    -2100    -5687 | Key Lento customs & auto repair garage
+Customs & Mod Shops    | One Eyed Willie's Paint Shop       |    -1850     5649 | Northern Leonida auto paint & mod shop
+Customs & Mod Shops    | Ledford Motorcycles                |    -5518     6948 | Northern Leonida motorcycles & ATV mod shop
+Customs & Mod Shops    | Ziggy's Auto Shop                  |    -1010     1260 | Autobody repair & paint shop in Midtown
+Customs & Mod Shops    | Sky Garage (Penthouse)             |      -18     -900 | Elevated high-rise luxury sky garage overlooking Vice Bay
+Nightlife & Strip Club | Jack of Hearts (Club)              |     -677     1232 | Iconic Vice City nightlife & strip club
+Nightlife & Strip Club | Delights Cabaret (Strip Club)      |    -6361     3588 | Port Gellhorn strip club & cabaret
+Nightlife & Strip Club | NINE1NINE (Nightclub)              |     -670      473 | Downtown Vice City high-end nightclub
+Nightlife & Strip Club | The Vault (Nightclub)              |     -785      489 | Downtown Vice City underground bank-vault nightclub
+Nightlife & Strip Club | Doigt d'Or (Beach Club)            |     1942     1154 | South Beach upscale lounge & club
+Nightlife & Strip Club | Vice City Casino                   |     -108     3137 | Vice City waterfront casino complex
+Nightlife & Strip Club | The Rusty Anchor                   |    -2246    -5274 | Leonida Keys waterfront dive bar
+Nightlife & Strip Club | The Thirsty Wolf                   |    -2023     3900 | Lake Leonida lakeside tavern & biker bar
+Nightlife & Strip Club | Jacob's Tavern                     |    -1107     6478 | Northern Leonida roadside tavern
+Nightlife & Strip Club | Kingpin Bowling                    |    -6415     3216 | Port Gellhorn bowling alley & arcade
+Nightlife & Strip Club | Shore Club                         |     -386     1045 | Vice City waterfront resort & club
+Safehouses & Motels    | Jason's House                      |    -2352    -5523 | Jason's coastal house in the Leonida Keys
+Safehouses & Motels    | Starlet Motel                      |    -5339     3505 | Iconic Leonida highway motel hideout
+Safehouses & Motels    | Watson Bay Safehouse               |    -4583    -2946 | Watson Bay waterfront safehouse
+Safehouses & Motels    | Raul's Houseboat                   |     -785    -1985 | Floating houseboat safehouse in South Vice Bay
+Safehouses & Motels    | San4San Stash House                |     -785     1704 | San4San gang stash house in North Vice City
+Safehouses & Motels    | Port Gellhorn Stash House          |    -6365     4329 | Hidden stash house in North Port Gellhorn
+Safehouses & Motels    | Southside Trap House               |    -1721    -2163 | Southside Vice City trap house
+Safehouses & Motels    | Kingfishers Stilt House            |       79    -3049 | Isolated over-water stilt house in South Vice Bay
+Safehouses & Motels    | Cecilia's Mansion                  |    -1417     3368 | Hillside luxury estate north of Vice City
+Safehouses & Motels    | Pegassi Residences                 |      -28     -941 | Exclusive island luxury skyscraper residences
+Safehouses & Motels    | Banner Hotel & Spa                 |     -735     -462 | Downtown Vice City luxury hotel & spa
+Safehouses & Motels    | The High Life Hotel                |     1964     -270 | South Beach landmark oceanfront hotel
+Safehouses & Motels    | Boardwalk Hotel                    |     1916      575 | Ocean Beach boardwalk hotel
+Safehouses & Motels    | Sunlite Motel                      |     1915      415 | Ocean Beach retro pastel motel
+Safehouses & Motels    | Velvet Palm Motel                  |    -1140     -972 | Downtown South Vice City executive motel
+Safehouses & Motels    | Manatee Motel                      |    -3018    -4119 | Grassrivers roadside motel
+Safehouses & Motels    | Grayson Motel                      |    -4238     7338 | Mount Kalaga mountain motel
+Safehouses & Motels    | Big Day Motel                      |    -2787     4520 | Ambrosia highway motel
+Scenic Views & Rooftop | Firewatch Tower (Mount Kalaga)     |    -4253     6547 | Highest lookout tower in Mount Kalaga wilderness (280m)
+Scenic Views & Rooftop | Mount Kalaga Ranger Station        |    -4747     5979 | High-altitude mountain ranger outpost (230m)
+Scenic Views & Rooftop | Kalaga Cell Tower Peak             |    -5245     5572 | Mountain ridge telecommunications peak (204m)
+Scenic Views & Rooftop | Switchback Point Overlook          |    -2674     6287 | Scenic mountain switchback vista (196m)
+Scenic Views & Rooftop | ShoreFront HQ Rooftop              |     -425     -497 | Downtown Vice City skyscraper pinnacle (193m)
+Scenic Views & Rooftop | BAWSAQ Tower Rooftop               |     -744    -1014 | Financial District skyscraper roof (186m)
+Scenic Views & Rooftop | Maven Tower Rooftop                |     -513      530 | Downtown skyline penthouse view (176m)
+Scenic Views & Rooftop | Acai Dreams Skybar                 |     1969     -294 | South Beach high-rise rooftop bar overlooking ocean (133m)
+Scenic Views & Rooftop | Lombank Tower Rooftop              |    -1136    -1449 | South Downtown banking skyscraper roof (118m)
+Scenic Views & Rooftop | Limit Tower Rooftop                |     -901     -134 | Downtown Vice City office tower roof (114m)
+Scenic Views & Rooftop | Anglin Courthouse Roof             |     -709      801 | Tall civic courthouse overlooking Midtown (102m)
+Scenic Views & Rooftop | Three Needles Overlook             |    -4761     5469 | Mount Kalaga wilderness recreation overlook (100m)
+Scenic Views & Rooftop | Land of Plenty Ridge               |    -2433     6481 | Elevated mountain farmland panorama (176m)
+Scenic Views & Rooftop | Redshaw's Highland Overlook        |    -3153     6973 | High-elevation mountain country store (140m)
+Airports & Aviation    | VCIA Central Terminal              |    -2337     -763 | Vice City International Airport main terminal
+Airports & Aviation    | VCIA Airfield Apron                |    -1628    -1281 | Vice City International Airport runway & apron
+Airports & Aviation    | Hangar Services Vice               |    -1929     -348 | VCIA private jet hangar
+Airports & Aviation    | Autograph Aviation                 |    -2707      -56 | VCIA west executive aviation terminal
+Airports & Aviation    | H J Edwards Airport                |    -5918    -2384 | Regional coastal airport in Southwestern Leonida
+Airports & Aviation    | Wild Hog Airfield                  |    -7241     3421 | Remote dirt airstrip in Northwest Leonida
+Airports & Aviation    | J. F. Seaplane Base                |    -1514     4477 | Lake Leonida seaplane base & dock
+Airports & Aviation    | Flying Whale                       |    -6557     -439 | Western coast seaplane tour hangar
+Military & Law Enforce | Leonida State Prison               |    -5212     1638 | Maximum-security Leonida State Penitentiary
+Military & Law Enforce | Dept. Of Corrections               |    -2775    -2902 | Hamlet correctional facility & prison yard
+Military & Law Enforce | IAA Black Site                     |    -5708    -1637 | Restricted IAA black-site bunker in Grassrivers
+Military & Law Enforce | Presidential Bunker                |      132     5294 | Secret coastal Cold War bunker on Northern Island
+Military & Law Enforce | Maroon Key Air Force Station       |    -4473    -6928 | Military radar & Air Force base in the Keys
+Military & Law Enforce | Mile Zero Air Station              |    -7357    -6384 | Far-west Keys military naval air station
+Military & Law Enforce | M. Station Radar Base              |    -4932    -2544 | Abandoned coastal military radar installation
+Military & Law Enforce | National Coast Guard               |    -7557     1985 | Vice Bay Coast Guard station & docks
+Military & Law Enforce | Vice City Police Department        |    -1276    -1415 | Vice City Police Department headquarters
+Military & Law Enforce | Vice-Dale Police Dept.             |     -794      804 | Vice-Dale County Police precinct
+Military & Law Enforce | Hamlet Police Dept.                |    -2645    -3518 | Hamlet town police station
+Military & Law Enforce | Highway Patrol                     |    -2529     7934 | Northern Leonida Highway Patrol barracks
+Military & Law Enforce | Fire Station 9                     |     -801     1746 | Vice City Fire & Rescue Station 9
+Islands & Yachts       | Lazaretto Cruise Ship              |      340     -290 | Massive luxury cruise ship docked at Port Vice City
+Islands & Yachts       | Calypso Yacht                      |     1287      -25 | Luxury superyacht anchored off South Beach
+Islands & Yachts       | Otaria Superyacht                  |      352     1682 | Luxury yacht moored in North Vice Bay
+Islands & Yachts       | Abismo Key State Park              |    -4805    -7303 | Remote tropical state park island in the far Keys
+Islands & Yachts       | Jetsam Arielle (Cargo Ship)        |      559     -850 | Container freighter in Vice Bay shipping channel
+Islands & Yachts       | Mula de Los Mares (Ship)           |     1122     -809 | Offshore freighter southeast of Vice City
+Islands & Yachts       | Gabriella (Offshore Ship)          |    -6501    -4390 | Large vessel anchored off Western Leonida
+Islands & Yachts       | Platypus IV (Northern Ship)        |     -720     6926 | Cargo ship in Northern Leonida waters
+Islands & Yachts       | Swaffelaar (Deep Ocean Ship)       |     4705    -3719 | Distant deep-ocean ship far east of Vice Beach
+Islands & Yachts       | Key Lento Canoes & Kayaks          |    -2313    -5732 | Key Lento kayak & boat launch
+Islands & Yachts       | Island Dreams                      |    -2013    -5711 | Keys island boat charter pier
+Islands & Yachts       | Overkeel Boatyard                  |    -1166     7614 | Northern coast boatyard & marina
+Gun Stores & Ranges    | Phil's Ammu-Nation                 |    -1790    -2474 | Phil's iconic Ammu-Nation gun store in Southside
+Gun Stores & Ranges    | Prestige Firearms                  |     1673     1381 | Upscale firearms boutique in South Beach
+Gun Stores & Ranges    | Griffin Range                      |    -2320     1240 | Indoor shooting range & gun shop in Industrial District
+Gun Stores & Ranges    | Rodgers Ranch                      |    -5960     4544 | Outdoor desert shooting range near Port Gellhorn
+Gun Stores & Ranges    | Iron & Oak Firearms                |     -266     1847 | Midtown Vice City gun store
+Gun Stores & Ranges    | Tequesta Guns                      |    -1176    -1200 | Downtown South firearms & ammo dealer
+Gun Stores & Ranges    | Chuck's Tackle & Shot              |    -2138    -5535 | Leonida Keys tackle & gun shop
+Gun Stores & Ranges    | Gellhorn Outfitters                |    -6746     4041 | Port Gellhorn hunting & gun outfitters
+Gun Stores & Ranges    | Guns Aplenty!                      |    -4834    -3372 | Watson Bay gun store
+Gun Stores & Ranges    | Biff's Gun Supply                  |    -3298     4247 | Ambrosia firearms supply shop
+Gun Stores & Ranges    | Tactical Outlet Guns               |    -2015     2811 | Central Leonida tactical gun outlet
+Gun Stores & Ranges    | Barrage Gun Supply                 |    -6421    -6346 | Far Keys island gun supply store
+Landmarks & Secrets    | Underwater Research Facility       |    -8784    -6748 | Secret submerged deep-sea research facility (-34m depth)
+Landmarks & Secrets    | Vice City Oceanarium               |      132    -1599 | Vice City marine park & oceanarium
+Landmarks & Secrets    | Sahara Arena                       |     -355      424 | Downtown Vice City sports & concert arena
+Landmarks & Secrets    | Aqua Stadium                       |      597    -1857 | Waterfront aquatic stadium on Vice Key
+Landmarks & Secrets    | Galina Opera House                 |     -492      701 | Vice City performing arts & opera house
+Landmarks & Secrets    | Wildland Zoo                       |      379      425 | Vice Islands wildlife zoo
+Landmarks & Secrets    | Vice City Hall                     |     -972    -2166 | Vice City municipal hall
+Landmarks & Secrets    | Vice City Hospital                 |    -1100      947 | Vice City General Hospital
+Landmarks & Secrets    | St. Vitus Medical                  |     1027     2079 | North Beach St. Vitus Medical Center
+Landmarks & Secrets    | Port VC Terminal                   |      384     -388 | Port Vice City cruise & cargo terminal
+Landmarks & Secrets    | Ambrosia Raceway Park              |    -2979     4639 | Ambrosia oval motorsport speedway
+Landmarks & Secrets    | Boone Speedway                     |    -3165    -3465 | Grassrivers dirt-track speedway
+Landmarks & Secrets    | Port Gellhorn Int'l Raceway        |    -6786     2331 | Full motorsport circuit & pit garages
+Landmarks & Secrets    | Gellhorn Drive-In                  |    -6537     3976 | Retro outdoor drive-in cinema in Port Gellhorn
+Landmarks & Secrets    | Grassrivers Center                 |    -2531    -4599 | Everglades-style Grassrivers wetlands visitor center
+Landmarks & Secrets    | Swampy Sal's Safari                |    -3303     1403 | Gator safari & airboat adventure park
+Landmarks & Secrets    | King Gator Adventure Golf          |    -3887      699 | Giant gator mini-golf attraction
+Landmarks & Secrets    | Yard Wrestling Ring                |    -2828    -3349 | Underground backyard wrestling ring
+Landmarks & Secrets    | Leonida Hydroelectric Dam          |    -3405     5109 | Massive hydroelectric dam in Northern Leonida
+Landmarks & Secrets    | Synthetics Lab                     |    -1034       95 | Clandestine industrial synthetics laboratory
+Landmarks & Secrets    | Circles of Hell House              |    -6337     4373 | Eerie mystery house in Port Gellhorn
+Landmarks & Secrets    | Research Facility                  |    -3957    -4101 | Abandoned swamp research compound
+Landmarks & Secrets    | Sixth & Harper Shopping Mall       |     1565      217 | South Beach open-air shopping center
+Landmarks & Secrets    | North Vice Mall Food Court         |     -193     3995 | Large shopping mall interior in North Vice City
+Landmarks & Secrets    | Capri Country Club                 |    -7228      166 | Upscale Western Leonida golf & country club
+Landmarks & Secrets    | Mount Hailes Club                  |    -1147     5338 | Northern Leonida Mount Hailes golf resort
+Landmarks & Secrets    | Fleeca Bank                        |     -942    -1102 | Downtown Vice City Fleeca Bank branch
+Landmarks & Secrets    | Druthers State Bank                |    -1393     2803 | Regional Druthers State Bank
+Landmarks & Secrets    | Goliath Global                     |    -4803     -308 | Massive industrial refinery complex
+Landmarks & Secrets    | 3rd Eye Psychic                    |    -5609     6785 | Mystic psychic shop in Mount Kalaga foothills
+Landmarks & Secrets    | Badger Data Center                 |     -760      437 | Downtown Vice City high-security server center
+Landmarks & Secrets    | Vice Civic Center                  |     -915       90 | Downtown Vice City convention & civic center
+Landmarks & Secrets    | Cellerica Center (Meditation Room) |    -1295     2700 | Cellerica Empowerment Center with indoor meditation room

@@ -13,7 +13,7 @@ You need **Larp** installed first.
 
 Didn't load before? Earlier zips were missing the ScriptHook loader. Re-download and run the installer. Uninstall with **Uninstall ZoeLife.bat**. Full guide: `ZoeLife-Guide.pdf`.
 
-**Main keys:** F11 open a corner · F5 Trap Phone · F3 scout a spot · F9 menu · F8 Tal KB · PgUp switch product · PgDn re-up.
+**Main keys:** End open a corner · F5 Trap Phone · F3 scout a spot · F9 menu · F1 Tal KB (needs the Protagonist Swap Mod) · PgUp switch product · PgDn re-up.
 
 ## Latest update (Build 11)
 - Real money: sales pay straight into your game wallet, with a "+$X to your wallet" notice
@@ -32,6 +32,9 @@ Didn't load before? Earlier zips were missing the ScriptHook loader. Re-download
 - Trap Phone 2.0: haggling, burner, Clout app, crew runners, live map, quick wheel
 - F3 Scout with real map pins
 - M0 no longer required
+
+## Source code
+The mod's source lives in this repo (`corner_selling.cpp` and the `corner_*.inc` files). Build it with `build-and-install.ps1`, which needs the ScriptHook VI source next to it. Developer notes: `docs/DEV_README.md`, `CONTROLS.md`, and the `HANDOFF_*.md` files.
 
 ## Report bugs
 Open an [issue](../../issues) with what you did, the time it happened, and these files from `Larp\bin\shvi\`: `shvi.log` and, for crashes, the crash report. Install problems: attach `ZoeLife-install.log` (next to the installer).
