@@ -3,19 +3,30 @@
 Run corners, hold blocks, build a crew and work the Trap Phone. **Story mode only** — the core refuses to run online.
 
 ## Download
-Grab **ZoeLife-Build11.zip** from [Releases](../../releases). The source is in `ZoeLife-Build11-source.zip`.
+Grab **ZoeLife-Build12.zip** from the [latest release](../../releases/latest). The source is in `ZoeLife-Build12-source.zip`.
 
 ## Install (one click)
 You need **Larp** installed first.
-1. Unzip **ZoeLife-Build11.zip** anywhere (don't run it from inside the zip).
-2. Close the game, then double-click **Install ZoeLife.bat**. It finds your Larp folder, backs up what it replaces, and installs the ScriptHook loader, the mod, settings and phone fonts. Updating keeps your saves.
-3. Start the game with Larp. You'll see **"ZoeLife loaded"**, and new players get a step-by-step **Getting Started** guide.
+1. Unzip **ZoeLife-Build12.zip** anywhere (Desktop is fine). Don't run it from inside the zip.
+2. Close the game, then double-click **Install ZoeLife.bat**. It finds your Larp folder (or asks you to pick it), backs up what it replaces, and installs the ScriptHook loader, the mod, settings and phone fonts. Updating keeps your saves.
+3. Start the game with Larp. You'll see **"ZoeLife loaded"**. Press **F9** for the menu, **F5** for the phone. New players get a step-by-step **Getting Started** guide.
+4. **Tal KB (optional):** put `protagonist-swap.dll` (the Protagonist Swap Mod) in `Larp\mods`, restart the game, then press **F1**.
 
-Didn't load before? Earlier zips were missing the ScriptHook loader. Re-download and run the installer. Uninstall with **Uninstall ZoeLife.bat**. Full guide: `ZoeLife-Guide.pdf`.
+**If it doesn't work**
+- "Windows protected your PC": click **More info**, then **Run anyway**.
+- Files missing after install: your antivirus removed them. Add the Larp folder as an exclusion (or run Larp's `2b-Optional-Defender-Exclusion-RunAsAdmin.bat`), then run the installer again.
+- To remove it, run **Uninstall ZoeLife.bat**. The full guide is `ZoeLife-Guide.pdf` in the zip.
 
 **Main keys:** End open a corner · F5 Trap Phone · F3 scout a spot · F9 menu · F1 Tal KB (needs the Protagonist Swap Mod) · PgUp switch product · PgDn re-up.
 
-## Latest update (Build 11)
+## Latest update (Build 12)
+- Tal KB with clothes: F1 through the Protagonist Swap Mod; clothing stores and the wardrobe dress Tal KB
+- GPS works: pin and minimap route every time, also from the phone; any game icon can be a GPS target (phone > Maps > My map marker)
+- Client texts drop a pin on the map; turf circles in colour (turn Deal Focus off to see them)
+- No hotbar popups in the wardrobe, shops or game menus; the baggie prompt only shows at the register
+- Fixed map pin crashes inside the game; the game's Sell prompt turns itself off when it fails
+
+## Build 11
 - Real money: sales pay straight into your game wallet, with a "+$X to your wallet" notice
 - Crew stays out: they hold the spot they showed up at when you leave, and roll with you when you're back. Recruit any time, up to 8
 - Crew pull guns when you do
