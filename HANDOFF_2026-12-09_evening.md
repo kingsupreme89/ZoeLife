@@ -54,4 +54,4 @@ The mod is **ZoeLife**. File names still say `corner_*`. Build with
 2. Decode the args of `PLAY_ENTITY_SCRIPTED_ANIM` and play the handshake on both peds during hand-offs (corner, walk-ups, Boobie, drop-off, studio).
 3. Reverse how M0 subtracts cash so re-ups and houses can come out of the real wallet.
 4. Confirm the pills icon name (Dunk's missions) with the Map Icons preview.
-5. GitHub and Discord: the mod folder had no repo. Discord needs a webhook, or the user pastes `CHANGELOG_DISCORD.md`.
+5. GitHub: README for Build 11 pushed to kingsupreme89/ZoeLife. `release\ZoeLife-Build11.zip` and `-source.zip` still need uploading as a Release (no gh CLI here). Source history is in a local git repo in corner-selling. Discord needs a webhook, or the user pastes `CHANGELOG_DISCORD.md`.
