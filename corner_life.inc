@@ -405,11 +405,14 @@ void LifeInit() {
 
 // ---- blips: pins for Big Loc and the delivery drop ---------------------------------------------------------
 void DropBlip(int& h) {
-    if (h && Has("REMOVE_BLIP")) { std::int32_t x = h; A::REMOVE_BLIP(reinterpret_cast<std::uint64_t>(&x)); }
+    // REMOVE_BLIP on a blip the game already dropped (a pin on Boobie, gone stale) faulted inside the game
+    // (shvi.log 12-10 04:18-04:26, 9 times): only remove what still exists.
+    if (h && Has("REMOVE_BLIP") && (!Has("DOES_BLIP_EXIST") || A::DOES_BLIP_EXIST(h))) { std::int32_t x = h; A::REMOVE_BLIP(reinterpret_cast<std::uint64_t>(&x)); }
     h = 0;
 }
 void LifeBlips() {
     if (!g_showBlips || !Has("BLIP_ADD_FOR_COORDS") || shvi::script_owner_tick() != SHVI_OK) return;
+    if (g_plugBlipMove) MovePlugBlip();  // Boobie's pin move that came in off an owner tick
     const bool wantLoc = g_life.locStage >= 1;
     if (wantLoc && !g_lr.blipLoc) g_lr.blipLoc = BlipAddAt(kBcLoc, LocPos());
     if (!wantLoc) DropBlip(g_lr.blipLoc);

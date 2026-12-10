@@ -1352,12 +1352,15 @@ void MakeBlips() {
 }
 
 // Boobie's pin follows the meet spot.
+// Only on an owner tick: called when Boobie despawns (any tick), it removed his pin and both re-adds faulted
+// (shvi.log 12-10 04:33:26), leaving no pin. Off an owner tick it waits; LifeBlips finishes it.
+bool g_plugBlipMove = false;
+void DropBlip(int& h);
 void MovePlugBlip() {
     if (!g_blips.made || !Has("BLIP_ADD_FOR_COORDS")) return;
-    if (g_blips.plug && Has("REMOVE_BLIP")) {
-        std::int32_t h = g_blips.plug;
-        A::REMOVE_BLIP(reinterpret_cast<std::uint64_t>(&h));  // takes a pointer to the handle
-    }
+    if (shvi::script_owner_tick() != SHVI_OK) { g_plugBlipMove = true; return; }
+    g_plugBlipMove = false;
+    DropBlip(g_blips.plug);
     g_blips.plug = BlipAddAt(kBcPlug, PlugPos());
 }
 
@@ -1635,8 +1638,9 @@ void FaceEachOther(const Ref& a, const Ref& b) {
 // offset_flag, false, 0, false) -> id; grant; completed?; unregister. Any failure: no prompt, the deal goes on.
 namespace prompt {
 constexpr std::uint32_t kDefinition = 0x86466347u;
+int g_fails = 0;  // it faulted inside the game on every buyer (shvi.log 12-10, 7 times): two misses and it's off
 int Add(const Ref& on, const char* words) {
-    if (!Has("_REGISTER_STANDALONE_INTERACTION") || !Has("_GRANT_INTERACTION") || !Valid(on)) return 0;
+    if (g_fails >= 2 || !Has("_REGISTER_STANDALONE_INTERACTION") || !Has("_GRANT_INTERACTION") || !Valid(on)) return 0;
     const shvi_api* a = shvi::api();
     a->native_init(shvi::sdk::EngineHash("_REGISTER_STANDALONE_INTERACTION"));
     a->native_push64(kDefinition);
@@ -1646,7 +1650,7 @@ int Add(const Ref& on, const char* words) {
     a->native_push64(0); a->native_push64(0); a->native_push64(0); a->native_push64(0);
     const std::uint64_t* rr = a->native_call();
     const int id = rr ? static_cast<int>(*rr & 0xFFFFFFFFu) : 0;
-    if (!id) return 0;
+    if (!id) { if (++g_fails >= 2) Log("corner: the game's Sell prompt failed twice: off for this session (deals go on without it)"); return 0; }
     shvi::natives::ZOE::_SET_INTERACTION_PROMPT_TEXT(id, words);
     a->native_init(shvi::sdk::EngineHash("_GRANT_INTERACTION"));
     a->native_push64(static_cast<std::uint32_t>(id));
@@ -2519,7 +2523,7 @@ bool SpawnInColors(int slot, std::uint64_t model = 0) {
 void RemoveBlipOf(const Ref& r) {
     if (!Has("GET_BLIP_FROM_ENTITY") || !Has("REMOVE_BLIP") || !Valid(r) || !A::DOES_ENTITY_EXIST(r)) return;
     std::int32_t h = A::GET_BLIP_FROM_ENTITY(r, kBlipEntityKey);
-    if (h) A::REMOVE_BLIP(reinterpret_cast<std::uint64_t>(&h));  // takes a pointer to the handle
+    if (h && (!Has("DOES_BLIP_EXIST") || A::DOES_BLIP_EXIST(h))) A::REMOVE_BLIP(reinterpret_cast<std::uint64_t>(&h));  // takes a pointer to the handle
 }
 
 bool IsCrew(const Ref& r) {
