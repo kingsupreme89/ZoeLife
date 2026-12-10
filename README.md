@@ -3,23 +3,34 @@
 Run corners, hold blocks, build a crew and work the Trap Phone. **Story mode only** — the core refuses to run online.
 
 ## Download
-Grab **ZoeLife-Build12.zip** from the [latest release](../../releases/latest). The source is in `ZoeLife-Build12-source.zip`.
+Grab **ZoeLife-Build13.zip** from the [latest release](../../releases/latest). The source is in `ZoeLife-Build13-source.zip`.
+
+## Works with VODKA
+ZoeLife runs on **[VODKA](https://git.gtahub.st/skuza/vodka)** (skuza's larp fork) as well as **Larp**. The installer finds either one: it looks for `vodka.exe`, then `larp.exe`.
 
 ## Install (one click)
-You need **Larp** installed first.
-1. Unzip **ZoeLife-Build12.zip** anywhere (Desktop is fine). Don't run it from inside the zip.
-2. Close the game, then double-click **Install ZoeLife.bat**. It finds your Larp folder (or asks you to pick it), backs up what it replaces, and installs the ScriptHook loader, the mod, settings and phone fonts. Updating keeps your saves.
-3. Start the game with Larp. You'll see **"ZoeLife loaded"**. Press **F9** for the menu, **F5** for the phone. New players get a step-by-step **Getting Started** guide.
-4. **Tal KB (optional):** put `protagonist-swap.dll` (the Protagonist Swap Mod) in `Larp\mods`, restart the game, then press **F1**.
+You need **VODKA** (or Larp) installed first.
+1. Unzip **ZoeLife-Build13.zip** anywhere (Desktop is fine). Don't run it from inside the zip.
+2. Close the game, then double-click **Install ZoeLife.bat**. It finds your VODKA or Larp folder (or asks you to pick it), backs up what it replaces, and installs the ScriptHook loader, the mod, settings and phone fonts. Updating keeps your saves.
+3. Start the game with VODKA (or Larp). You'll see **"ZoeLife loaded"**. Press **F9** for the menu, **F5** for the phone. New players get a step-by-step **Getting Started** guide.
+4. **Tal KB (optional):** put `protagonist-swap.dll` (the Protagonist Swap Mod) in `VODKA\mods` (or `Larp\mods`), restart the game, then press **F1**.
 
 **If it doesn't work**
 - "Windows protected your PC": click **More info**, then **Run anyway**.
-- Files missing after install: your antivirus removed them. Add the Larp folder as an exclusion (or run Larp's `2b-Optional-Defender-Exclusion-RunAsAdmin.bat`), then run the installer again.
+- Files missing after install: your antivirus removed them. Add the VODKA (or Larp) folder as an exclusion (or run Larp's `2b-Optional-Defender-Exclusion-RunAsAdmin.bat`), then run the installer again.
 - To remove it, run **Uninstall ZoeLife.bat**. The full guide is `ZoeLife-Guide.pdf` in the zip.
 
 **Main keys:** End open a corner · F5 Trap Phone · F3 scout a spot · F9 menu · F1 Tal KB (needs the Protagonist Swap Mod) · PgUp switch product · PgDn re-up.
 
-## Latest update (Build 12)
+## Latest update (Build 13)
+- **Works with VODKA:** the installer finds `vodka.exe` and installs next to it. Tested on VODKA alongside Kerosene and the Protagonist Swap Mod
+- Chirp street beef: rivals say who they are and what set they rep. Get too hot in their hood and their people pull up
+- Boobie, Yaz and Big Loc @ you on Chirp with work; fans who hype you can turn into customers who text orders
+- Texts show as a banner instead of the phone sliding up; the mod ignores keys and the D-pad while the pause map is open
+- Cooking only at your safe house (F9 > Player > Set Home Here)
+- Sale money goes straight to your game wallet (Dirty Money is now optional)
+
+## Build 12 highlights
 - Tal KB with clothes: F1 through the Protagonist Swap Mod; clothing stores and the wardrobe dress Tal KB
 - GPS works: pin and minimap route every time, also from the phone; any game icon can be a GPS target (phone > Maps > My map marker)
 - Client texts drop a pin on the map; turf circles in colour (turn Deal Focus off to see them)
