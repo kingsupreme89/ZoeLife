@@ -3,11 +3,11 @@
 Run corners, hold blocks, build a crew and work the Trap Phone. **Story mode only** — the core refuses to run online.
 
 ## Download
-Grab **ZoeLife-Build9.zip** from [Releases](../../releases). The source is in `ZoeLife-Build9-source.zip`.
+Grab **ZoeLife-Build11.zip** from [Releases](../../releases). The source is in `ZoeLife-Build11-source.zip`.
 
 ## Install (one click)
 You need **Larp** installed first.
-1. Unzip **ZoeLife-Build9.zip** anywhere (don't run it from inside the zip).
+1. Unzip **ZoeLife-Build11.zip** anywhere (don't run it from inside the zip).
 2. Close the game, then double-click **Install ZoeLife.bat**. It finds your Larp folder, backs up what it replaces, and installs the ScriptHook loader, the mod, settings and phone fonts. Updating keeps your saves.
 3. Start the game with Larp. You'll see **"ZoeLife loaded"**, and new players get a step-by-step **Getting Started** guide.
 
@@ -15,13 +15,17 @@ Didn't load before? Earlier zips were missing the ScriptHook loader. Re-download
 
 **Main keys:** F11 open a corner · F5 Trap Phone · F3 scout a spot · F9 menu · F8 Tal KB · PgUp switch product · PgDn re-up.
 
-## Latest update
-- One-click installer (fixes "plugin won't load")
-- Getting Started guide: 6 steps from Boobie to your first sale, works with any character
-- Buy baggies at any gas station: stand there and press G / D-pad Right
-- F9 menu sorted into categories (Street, Plugs & Supply, Money, Gang & Crew, Real Estate, Flips & Side Hustles, Map & GPS, Player, Settings)
-- Phone fits every screen shape and size; scrolling no longer skips
-- New ZoeLife logo in the menu and on the phone
+## Latest update (Build 11)
+- Real money: sales pay straight into your game wallet, with a "+$X to your wallet" notice
+- Crew stays out: they hold the spot they showed up at when you leave, and roll with you when you're back. Recruit any time, up to 8
+- Crew pull guns when you do
+- Clean map: Deal Focus shows only Boobie, Yaz, trap houses and the deal you took (big cash pins)
+- Accepting a text deal closes the phone; drop-off clients walk out to meet you
+- Studio: record a track at the Jack of Hearts booth for rep and money
+- Gas stations: baggies at the counter, stations remembered once you've been
+- Text Boobie for re-ups, text the sneaker plug, delivery fee past a mile
+- New Life restarts in game, no relaunch
+- Works alongside the M0 trainer (Tal KB look and wardrobe options in Settings)
 
 ## Build 9 highlights
 - Your crew holds your blocks and collects money every minute
