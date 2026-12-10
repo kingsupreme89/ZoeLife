@@ -33,6 +33,10 @@ ewlife-backup, and the Getting Started guide comes back on.
 - **Map open = mod paused.** While the pause menu or map is up, the D-pad and keys do nothing in the mod, and the F9 menu closes.
 - **Texts are banners.** New texts show as a pop-up at the top right for 5 seconds instead of the phone sliding up.
 - **Cook at home.** Kitchen batches only start at your safe house. Set it once: stand inside and pick F9 > Player > Set Home Here.
+- **GPS pin is back.** Setting the GPS (or accepting a deal) puts a pin on the map again, even with Deal Focus on.
+- **Chirp street beef.** Rival posts show who and what set they belong to, like "[San4San, North Vice]". When a beef runs hot and you walk into their hood, their set's people pull up on you.
+- **Bosses on Chirp.** Boobie, Yaz and Big Loc @ you with work: a re-up when you're dry, a wash when your pocket's heavy, a run from Big Loc.
+- **Customers from posts.** A fan who hypes you up on Chirp may text you an order a minute later.
 - **Book bag.** Big hand-offs use the book bag (rucksack) instead of the duffel.
 - Not yet tested in game.
 

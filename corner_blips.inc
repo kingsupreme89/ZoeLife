@@ -138,7 +138,7 @@ bool BlipCash(int cat) { return cat == kBcPlug || cat == kBcYaz || cat == kBcOrd
 bool BlipKey(int cat) { return BlipCash(cat) || cat == kBcProperty; }
 bool BlipAllowed(int cat) {
     if (!g_blipFocus) return true;
-    return BlipCash(cat) || cat == kBcProperty || cat == kBcRun || cat == kBcMeet || cat == kBcOrder;  // no extra GPS pin
+    return BlipCash(cat) || cat == kBcProperty || cat == kBcRun || cat == kBcMeet || cat == kBcOrder || cat == kBcGps;  // + where your GPS points
 }
 constexpr float kBlipKeyScale = 2.0f;  // Boobie, Yaz and the trap houses: as big as the map draws cleanly
 struct LiveBlip { int h; int cat; };

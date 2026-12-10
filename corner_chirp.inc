@@ -189,7 +189,8 @@ std::string ChirpFill(std::string t, const ChirpNpc& n) {
 }
 int ChirpRandomNpc(int vibe = -1) {
     std::vector<int> v;
-    for (int i = 0; i < static_cast<int>(g_ch.npcs.size()); ++i) if (vibe < 0 || g_ch.npcs[static_cast<std::size_t>(i)].vibe == vibe) v.push_back(i);
+    for (int i = 0; i < static_cast<int>(g_ch.npcs.size()); ++i)
+        if ((vibe < 0 || g_ch.npcs[static_cast<std::size_t>(i)].vibe == vibe) && g_ch.npcs[static_cast<std::size_t>(i)].crew != "boss") v.push_back(i);
     if (v.empty()) return g_ch.npcs.empty() ? -1 : 0;
     return v[static_cast<std::size_t>(g_rng.Range(0, static_cast<int>(v.size()) - 1))];
 }
@@ -209,6 +210,74 @@ void ChirpAdd(int npc, const std::string& text, bool mention, int replyTo = -1) 
         if (!g.dnd) { if (!g_textTone.empty()) PlayTone(g_textTone[2], 1); Rumble(120); }
     }
 }
+// ---- meet people through posts: a fan who @s you turns into a customer who texts an order soon ------------
+void ChirpMeetFromPost(int npc) {
+    const ChirpNpc& n = g_ch.npcs[static_cast<std::size_t>(npc)];
+    if (n.crew == "boss") return;
+    if (!FindClient(n.name)) {
+        int prod = corner::Weed;
+        for (int t = 0; t < 6; ++t) { const int q = g_rng.Range(0, corner::ProductCount - 1); if (corner::Unlocked(g_set, static_cast<corner::Product>(q))) { prod = q; break; } }
+        g.clients.push_back({n.name, prod, 0});
+    }
+    g.pending.push_back({n.name, GetTickCount64() + static_cast<ULONGLONG>(g_rng.Range(30, 90)) * 1000, 3});
+    Logf(Fmt("chirp: %s (%s) will text an order", n.handle.c_str(), n.name.c_str()));
+}
+// ---- street beef: a rival set's people pull up when you're in their hood and the beef is hot ---------------
+std::uint64_t ChirpSetModel(const std::string& crew) {
+    for (const PedName& pn : kPedNames)
+        if (std::strstr(pn.name, crew.c_str()) && std::strstr(pn.name, "(M)") && !std::strstr(pn.name, "Boss")) return pn.model;
+    return 0x724ABB11BF7F968Full;  // g_m_m_cashcity_00: a street crew face when the set has none
+}
+void ChirpStreetBeef() {
+    if (!Valid(g_me) || A::IS_PED_IN_ANY_VEHICLE(g_me, false, false, false)) return;
+    const int t = corner::TurfAt(g_set, g_pos.x, g_pos.y);
+    if (t < 0) return;
+    const std::string& here = g_set.turf[t].name;
+    static ULONGLONG nextAt = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (now < nextAt) return;
+    for (int i = 0; i < static_cast<int>(g_ch.npcs.size()); ++i) {
+        ChirpNpc& n = g_ch.npcs[static_cast<std::size_t>(i)];
+        if (n.beef < 60 || n.crew == "boss" || n.hood != here || !g_rng.Chance(25)) continue;
+        const std::uint64_t m = ChirpSetModel(n.crew.rfind("nobody", 0) == 0 ? std::string("Cash City") : n.crew);
+        const int count = n.beef >= 85 ? 3 : 2;
+        for (int k = 0; k < count; ++k) QueueSpawn(m, AroundMe(20.0f + 3.0f * k), 0, 2, -1);
+        Help(Fmt("~r~%s's people pulled up.~s~ %s from %s. Handle it or leave.", n.handle.c_str(),
+                 n.crew.rfind("nobody", 0) == 0 ? "Their homies" : n.crew.c_str(), n.hood.c_str()), 7000);
+        ChirpAdd(i, ChirpFill("Told {me} stay out of {hood}. We outside.", n), true);
+        Logf(Fmt("chirp: street beef: %s (%s) sent %d at you in %s", n.handle.c_str(), n.crew.c_str(), count, here.c_str()));
+        nextAt = now + 10 * 60 * 1000;  // one pull-up per 10 minutes at most
+        return;
+    }
+}
+// ---- the bosses post too: Boobie, Yaz, Big Loc @ you with work -------------------------------------------
+void ChirpEnsureBosses() {
+    struct B { const char* name; const char* handle; const char* hood; };
+    static const B kB[] = {{"Boobie", "@BoobieDaPlug", "North Vice"}, {"Yaz", "@YazCleansIt", "Little Cuba"}, {"Big Loc", "@BigLocOfficial", "Southside"}};
+    for (const B& b : kB) {
+        bool have = false;
+        for (const ChirpNpc& n : g_ch.npcs) have = have || n.handle == b.handle;
+        if (have) continue;
+        ChirpNpc n; n.name = b.name; n.handle = b.handle; n.hood = b.hood; n.crew = "boss"; n.vibe = 0; n.followers = 25000;
+        n.hustle = "the connect"; n.story = "Runs things. Doesn't post much."; n.lately = "Watching.";
+        g_ch.npcs.push_back(n);
+    }
+}
+void ChirpBossPost() {
+    int boss = -1;
+    const int pick = g_rng.Range(0, 2);
+    static const char* kHandles[] = {"@BoobieDaPlug", "@YazCleansIt", "@BigLocOfficial"};
+    for (int i = 0; i < static_cast<int>(g_ch.npcs.size()); ++i) if (g_ch.npcs[static_cast<std::size_t>(i)].handle == kHandles[pick]) boss = i;
+    if (boss < 0) return;
+    int low = 0;
+    for (int q = 0; q < corner::ProductCount; ++q) low += g_set.stash[q];
+    std::string t;
+    if (pick == 0) t = low < 10 ? "{me} you dry? Pull up. I got you." : "{me} moving good. Keep that same energy, I'm watching.";
+    else if (pick == 1) t = g_set.earnings > 2000 ? "{me} that pocket looking heavy. Come see me before somebody else does." : "{me} when you need it clean, you know where I'm at.";
+    else t = g_life.locStage >= 3 ? "{me} got a run if you want it. Don't be late." : "{me} heard about you. Boobie vouch? We'll see.";
+    ChirpAdd(boss, ChirpFill(t, g_ch.npcs[static_cast<std::size_t>(boss)]), true);
+}
+
 // An npc @s you. kind: 0 hype, 1 taunt, 2 beef.
 void ChirpMention(int npc, int kind) {
     if (npc < 0) return;
@@ -226,7 +295,10 @@ void ChirpMention(int npc, int kind) {
     const char* const* list = kind == 0 ? kHype : kind == 1 ? kTaunt : kBeef;
     const int count = kind == 0 ? 5 : kind == 1 ? 7 : 6;
     if (kind == 2) n.beef = std::min(100, n.beef + g_rng.Range(5, 12));
-    ChirpAdd(npc, ChirpFill(list[g_rng.Range(0, count - 1)], n), true);
+    std::string text = ChirpFill(list[g_rng.Range(0, count - 1)], n);
+    if (kind == 2 && n.crew.rfind("nobody", 0) != 0) text = "[" + n.crew + ", " + n.hood + "] " + text;  // who and what set
+    ChirpAdd(npc, text, true);
+    if (kind == 0 && n.vibe == 0 && g_rng.Chance(35)) ChirpMeetFromPost(npc);
 }
 void ChirpAmbient() {
     const int i = ChirpRandomNpc();
@@ -242,7 +314,10 @@ void ChirpAmbient() {
 void ChirpMinute() {
     ChirpEnsure();
     if (g_ch.npcs.empty()) return;
+    ChirpEnsureBosses();
     if (g_rng.Chance(45)) ChirpAmbient();
+    if (g_rng.Chance(10)) ChirpBossPost();
+    ChirpStreetBeef();
     const int fame = static_cast<int>(std::min<long long>(30, g.followers / 200));  // +1% per 200 followers, up to +30
     if (g_rng.Chance(8 + fame)) {
         const int roll = g_rng.Range(1, 100);
