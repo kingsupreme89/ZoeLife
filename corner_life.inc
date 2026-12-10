@@ -55,6 +55,7 @@ struct Life {
     float locX = -4570.0f, locY = -2935.0f, locZ = 2.4f, locHeading = 0.0f;
     std::string locSpot = "Watson Bay";
     int propStash[corner::kPropertyCount][corner::ProductCount] = {};
+    int jailMin[corner::kMaxCrew] = {};  // #25: minutes of play left locked up (0 = free)
     int post[corner::kMaxCrew] = {-1, -1, -1, -1, -1, -1, -1, -1};  // turf a crew member works, -1 riding with you
     int postProd[corner::kMaxCrew] = {};
     int postUnits[corner::kMaxCrew] = {};
@@ -146,7 +147,9 @@ void LoadPickup() {
 
 std::string g_lifePath;
 
+bool Jailed(int i) { return i >= 0 && i < corner::kMaxCrew && g_life.jailMin[i] > 0; }
 bool Posted(int i) { return i >= 0 && i < corner::kMaxCrew && g_life.post[i] >= 0; }
+long long BailCost(int i) { return 1000 + 500LL * std::max(0, g_set.crewRank[i]); }
 int RepLevel(int plug) {
     int l = static_cast<int>(std::sqrt(g_life.plugRep[plug] / 20.0));
     return l > 10 ? 10 : l;
@@ -206,9 +209,11 @@ bool LifeSave() {
     for (int i = 0; i < corner::kPropertyCount; ++i)
         if (g_propMove[i][0] != 0.0f || g_propMove[i][1] != 0.0f)
             std::fprintf(f, "ppos_%s=%.2f,%.2f,%.2f\n", corner::kProperties[i].key, g_propMove[i][0], g_propMove[i][1], g_propMove[i][2]);
-    for (int i = 0; i < corner::kMaxCrew; ++i)
+    for (int i = 0; i < corner::kMaxCrew; ++i) {
+        if (l.jailMin[i] > 0) std::fprintf(f, "jail%d=%d\n", i, l.jailMin[i]);
         std::fprintf(f, "post%d=%d,%d,%d\npostkey%d=%s\n", i, l.post[i], l.postProd[i], l.postUnits[i], i,
                      l.post[i] >= 0 && l.post[i] < static_cast<int>(g_set.turf.size()) ? g_set.turf[l.post[i]].key.c_str() : "");
+    }
     std::fprintf(f, "worker_bank=%lld\ntips=%d\nr3_block_look=%d\nhotbar=%d\n", l.workerBank, l.tipsOn ? 1 : 0, l.r3BlockLook ? 1 : 0, l.hotbarOn ? 1 : 0);
     std::fprintf(f, "home=%d,%.2f,%.2f,%.2f,%.1f,%d\n", l.homeSet ? 1 : 0, l.homeX, l.homeY, l.homeZ, l.homeH, l.spawnHome ? 1 : 0);
     std::fprintf(f, "dirty_on=%d\nclean=%lld\nwashed=%lld\nyaz_wash=%lld\n", l.dirtyOn ? 1 : 0, l.clean, l.washed, l.yazWash);
@@ -317,6 +322,9 @@ void LifeLoad() {
         } else if (k.rfind("post", 0) == 0 && k.size() == 5) {
             const int i = k[4] - '0';
             if (i >= 0 && i < corner::kMaxCrew && std::sscanf(c, "%d,%d,%d", &a, &b, &d) == 3) { l.post[i] = a; l.postProd[i] = b & 3; l.postUnits[i] = std::max(0, d); }
+        } else if (k.rfind("jail", 0) == 0 && k.size() == 5) {
+            const int i = k[4] - '0';
+            if (i >= 0 && i < corner::kMaxCrew) l.jailMin[i] = std::max(0, std::atoi(c));
         } else if (k.rfind("postkey", 0) == 0 && k.size() == 8) {
             const int i = k[7] - '0';
             if (i >= 0 && i < corner::kMaxCrew) l.postKey[i] = v;
@@ -413,21 +421,48 @@ void LifeBlips() {
 }
 void MoveLocBlip() { DropBlip(g_lr.blipLoc); LifeBlips(); }
 
-// ---- GPS: a pin on the map plus the live readout at the bottom right (distance, compass, turn) ------------
-// This game build has no native to set the map waypoint, so the mod drops its own pin; open the pause map
-// and put the game's waypoint on it to get the road route. No teleports: you drive there.
+// ---- GPS: the game's own waypoint (road route on the minimap) + a mod pin + the bottom-right readout ------
+// _SET_NEW_WAYPOINT_AT_COORD / CLEAR_GPS_PLAYER_WAYPOINT / SET_RADAR_ZOOM were added to the native table from
+// VISE's 1.0.2.1 map (same RVAs as ours where both list a native). Signature per VISE: four unpacked cells
+// (x, y, z as floats, then an int flag). Not yet confirmed in a running game: g_gpsRoute logs what happened.
 int g_gpsBlip = 0;
+bool g_gpsRoute = false;      // the game's waypoint is ours (so we may clear it)
+Vec3 g_gpsWaypointAt{};       // where we put it (trackAt moves when following Boobie)
+bool g_gpsFollowPlug = false; // pin follows Boobie himself while he's spawned
+bool g_gpsPending = false;    // set off an owner tick (phone, menu): pin + route retried until one comes
+int g_gpsPendingTries = 0;
 void StopGps() {
+    g_gpsPending = false; g_gpsPendingTries = 0;
     DropBlip(g_gpsBlip);
+    if (g_gpsRoute && shvi::script_owner_tick() == SHVI_OK && gpsn::WaypointIsOurs(g_gpsWaypointAt)) gpsn::ClearWaypoint();
+    g_gpsRoute = false;
+    g_gpsFollowPlug = false;
     g_lr.track = -1;
     g_dirty = true;
 }
 void SetGps(const std::string& name, const Vec3& at) {
     DropBlip(g_gpsBlip);
     g_lr.track = 1; g_lr.trackName = name; g_lr.trackAt = at;
-    if (Has("BLIP_ADD_FOR_COORDS") && shvi::script_owner_tick() == SHVI_OK)
-        g_gpsBlip = BlipAddAt(kBcGps, V(at.x, at.y, at.z != 0.0f ? at.z : g_pos.z));
-    Help(Fmt("~y~GPS set:~s~ %s, %s.~n~Follow the readout at the bottom right. Pin's on your map too.", name.c_str(), Where(at).c_str()), 5000);
+    const bool owner = shvi::script_owner_tick() == SHVI_OK;
+    if (!owner && g_gpsPendingTries < 40) {  // map pins and routes need an owner tick: try again next frames
+        if (!g_gpsPending) Help(Fmt("~y~Setting GPS:~s~ %s...", name.c_str()), 1500);
+        g_gpsPending = true; ++g_gpsPendingTries; g_gpsWaypointAt = at; g_dirty = true;
+        return;
+    }
+    g_gpsPending = false; g_gpsPendingTries = 0;
+    const Vec3 z = V(at.x, at.y, at.z != 0.0f ? at.z : g_pos.z);
+    g_gpsFollowPlug = name == "Boobie" && Valid(g_plug.ped) && A::DOES_ENTITY_EXIST(g_plug.ped);
+    if (owner && g_gpsFollowPlug) g_gpsBlip = BlipAddEntity(kBcGps, g_plug.ped);
+    if (owner && !g_gpsBlip && Has("BLIP_ADD_FOR_COORDS")) g_gpsBlip = BlipAddAt(kBcGps, z);
+    g_gpsRoute = owner && gpsn::SetWaypoint(z);
+    g_gpsWaypointAt = z;
+    Log(Fmt("corner: GPS %s: route=%d pin=%d follow=%d", name.c_str(), g_gpsRoute ? 1 : 0, g_gpsBlip ? 1 : 0, g_gpsFollowPlug ? 1 : 0).c_str());
+    if (g_gpsRoute)
+        Help(Fmt("~y~GPS set:~s~ %s, %s.~n~Follow the route on your minimap.", name.c_str(), Where(at).c_str()), 5000);
+    else if (g_gpsBlip)
+        Help(Fmt("~y~Pin dropped:~s~ %s, %s.~n~No route on this game version: follow the readout at the bottom right.", name.c_str(), Where(at).c_str()), 5000);
+    else
+        Help(Fmt("~y~Couldn't mark the map.~s~ %s is %s: follow the readout at the bottom right.", name.c_str(), Where(at).c_str()), 5000);
     g_dirty = true;
 }
 // Where it is from where you face: ahead, left, right, behind.
@@ -444,8 +479,13 @@ const char* TurnTo(const Vec3& to) {
     return rel > 0 ? "TO YOUR RIGHT" : "TO YOUR LEFT";
 }
 // Once a second: arrived? Clear it.
+void GpsRetry() {  // every frame: finish a GPS set that came in off an owner tick
+    if (g_gpsPending && g_lr.track >= 0) SetGps(g_lr.trackName, g_lr.trackAt);
+}
 void StepGps() {
     if (g_lr.track < 0) return;
+    if (g_gpsFollowPlug && Valid(g_plug.ped) && A::DOES_ENTITY_EXIST(g_plug.ped))
+        g_lr.trackAt = A::GET_ENTITY_COORDS(g_plug.ped, false);  // the readout tracks him if he moves
     if (Dist(V(g_pos.x, g_pos.y, 0), V(g_lr.trackAt.x, g_lr.trackAt.y, 0)) < 12.0f) {
         Help(Fmt("~g~You're here:~s~ %s.", g_lr.trackName.c_str()), 3500);
         StopGps();
@@ -626,6 +666,13 @@ void TurfBlips() {
         g_turfBlip[t] = BlipAddRadius(style == 1 ? kBcTurfYours : style == 2 ? kBcTurfRival : kBcTurfOpen, V(u.x, u.y, 0.0f), u.radius);
         g_turfStyle[t] = style;
         Debug(Fmt("corner: turf %s circle style %d -> %d", u.name.c_str(), style, g_turfBlip[t]).c_str());
+    }
+    static bool logged = false;  // once: how many circles the game made and still has
+    if (!logged && n) {
+        logged = true;
+        int made = 0, live = 0;
+        for (std::size_t t = 0; t < n; ++t) if (g_turfBlip[t]) { ++made; if (!Has("DOES_BLIP_EXIST") || A::DOES_BLIP_EXIST(g_turfBlip[t])) ++live; }
+        Log(Fmt("corner: turf circles made %d of %d, %d still exist", made, static_cast<int>(n), live).c_str());
     }
 }
 
@@ -1015,6 +1062,7 @@ void BuildYazPage(ui::Page& yaz) {
 
 // ---- crew on the corners ------------------------------------------------------------------------------------
 void PostCrew(int i) {
+    if (Jailed(i)) { Help(Fmt("%s is locked up. Bail them out first (F9 > Gang & Crew).", corner::CrewName(g_set, i)), 3000); return; }
     const int t = TurfHere();
     if (t < 0 || g_set.turf[t].kind != corner::TurfKind::Hood) { Help("Stand on hood turf to post someone there.", 3000); return; }
     const int units = std::min(g_plugQty, g_set.stash[g.product]);
@@ -1027,6 +1075,15 @@ void PostCrew(int i) {
     g_crew.ped[i] = Ref{};
     Help(Fmt("%s is working %s with %d %s. They keep 20%%.", corner::CrewName(g_set, i), g_set.turf[t].name.c_str(), units,
              g_set.rules[g.product].name), 4000);
+    Changed();
+}
+void BailOut(int i) {
+    if (!Jailed(i)) return;
+    const long long cost = BailCost(i);
+    if (g_set.earnings < cost) { Help(Fmt("Bail's %s. You don't have it.", Money(cost).c_str()), 3000); return; }
+    g_set.earnings -= cost;
+    g_life.jailMin[i] = 0;
+    Help(Fmt("Paid %s bail. %s is out.", Money(cost).c_str(), corner::CrewName(g_set, i)), 3500);
     Changed();
 }
 void PullCrew(int i) {
@@ -1255,7 +1312,7 @@ void LifeStep() {
         long long cashLost = 0;
         if (g_life.loseOnBust && WashOn()) {  // dirty cash on you: half of it is gone. Clean money is in the bank.
             SettleClean();
-            cashLost = std::max(0LL, g_set.earnings) / 2;
+            cashLost = std::max(0LL, g_set.earnings - g_set.dirtyThreshold) / 2;  // pocket money under the threshold is safe
             g_set.earnings -= cashLost;
         }
         if (cashLost) Help(Fmt("~r~%s %s of your dirty cash.~s~ Get it to Yaz to wash it.", busted ? "The cops took" : "You dropped",
@@ -1472,6 +1529,10 @@ void LifeMinute() {
             }
         }
     }
+    // #25: time served.
+    for (int i = 0; i < corner::kMaxCrew; ++i)
+        if (l.jailMin[i] > 0 && --l.jailMin[i] == 0)
+            Help(Fmt("~b~TEXT - %s~s~~n~I'm out. Did my time. Hit me when you need me.", corner::CrewName(g_set, i)), 6000);
     // Workers on the corners.
     for (int i = 0; i < g_set.crewCount; ++i) {
         if (!Posted(i) || l.postUnits[i] <= 0) continue;
@@ -1483,10 +1544,11 @@ void LifeMinute() {
             continue;
         }
         if (l.areaHeat[t] > 60 && g_rng.Chance(8)) {
-            Help(Fmt("~r~%s got picked up on %s.~s~ Lost %d %s.", corner::CrewName(g_set, i), g_set.turf[t].name.c_str(), l.postUnits[i],
-                     g_set.rules[l.postProd[i]].name), 6000);
             l.postUnits[i] = 0;
             l.post[i] = -1;
+            l.jailMin[i] = 3 * corner::kGameDayMinutes;  // #25: locked up 3 game days unless you bail them out
+            Help(Fmt("~r~%s got picked up on %s.~s~ Bail's %s (F9 > Gang & Crew), or they sit 3 days.", corner::CrewName(g_set, i),
+                     g_set.turf[t].name.c_str(), Money(BailCost(i)).c_str()), 7000);
             continue;
         }
         const corner::ProductRules& r = g_set.rules[l.postProd[i]];
@@ -1764,7 +1826,11 @@ void BuildLifeMenu(ui::Menu& m, ui::Page& street, ui::Page& plugs, ui::Page& mon
         gang.Button("Collect From Workers", [] { CollectWorkers(); }).Tag(Money(g_life.workerBank), kGreen).Dim(g_life.workerBank <= 0)
             .Hint("They keep 20%. Their money waits here.");
         for (int i = 0; i < g_set.crewCount; ++i) {
-            if (Posted(i))
+            if (Jailed(i))
+                gang.Button(Fmt("Bail Out %s", corner::CrewName(g_set, i)), [i] { BailOut(i); })
+                    .Tag(Money(BailCost(i)), kGold).Dim(g_set.earnings < BailCost(i))
+                    .Hint(Fmt("Locked up. Out on their own in %s.", DueText(g_life.jailMin[i]).c_str()));
+            else if (Posted(i))
                 gang.Button(Fmt("Pull %s Off the Block", corner::CrewName(g_set, i)), [i] { PullCrew(i); })
                     .Tag(Fmt("%d %s", g_life.postUnits[i], g_set.rules[g_life.postProd[i]].name), kGreen);
             else

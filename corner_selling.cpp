@@ -3,11 +3,11 @@
 //
 // Hood RP: work corners on your turf, re-up from Boobie at Jack of Hearts, take control of blocks,
 // buy trap houses, upgrade them and start a gang.
-//   F11       open / close your corner (only on turf: see zoelife_turf.ini)
+//   End       open / close your corner (only on turf: see zoelife_turf.ini)
 //   Page Up   next product (weed; lean at level 10, meth at 20, coke at 30)
 //   Page Down re-up the current product from Boobie when you're with him
 //   F9        the menu: Street, Plugs & Supply, Money, Gang & Crew, Real Estate, Flips & Side Hustles, Map & GPS, Player, Settings
-//   F8        play as Tal KB / switch back
+//   F1        play as Tal KB / switch back
 //   F3        save where you stand (zoelife_spots.txt)
 //
 // Money: the mod keeps its own drug-money balance (zoelife_save.ini). With
@@ -16,6 +16,7 @@
 //
 // Build: shvi_add_mod(zoelife SOURCES corner_selling.cpp) -> zoelife.asi in shvi\plugins.
 #include <shvi/natives_full.hpp>
+#include <shvi/natives_zoe.hpp>  // ported VISE hooks: game hint box, text labels, prompt text
 #include <shvi/shvi.hpp>
 #include <shvi/ui.hpp>
 #include <shvi/vi_ui.hpp>
@@ -175,6 +176,7 @@ void PhoneToggle() {
     g_phoneHideAt = now + 10000;
     g_dirty = true;
 }
+bool g_gameHelpBox = true;  // set from zoelife.ini game_help_box
 void Help(const char* text, int ms = 5000) {
     const ULONGLONG now = GetTickCount64();
     {
@@ -185,6 +187,28 @@ void Help(const char* text, int ms = 5000) {
             std::string body = t.substr(e + 3);
             if (body.rfind("~n~", 0) == 0) body = body.substr(3);
             PhoneText(t.substr(kTag.size(), e - kTag.size()), body, ms);
+            return;
+        }
+    }
+    // #16 (tester 7a): short one-line prompts go to the game's own help box (ScriptHook VI hud_help_show,
+    // build 1794606036 only). Long or multi-line notices stay as the mod's toasts. game_help_box = 0 turns it off.
+    if (g_gameHelpBox && !std::strstr(text, "~n~") && std::strlen(text) <= 110 &&
+        shvi::hud_help_show(text, ms < 1500 ? 1500 : ms) == SHVI_OK)
+        return;
+    // Multi-line notices: the game's hint box (ported from VISE, ZOE::_SHOW_HINT), first line as its title.
+    // Returns 0 off the script thread or when the hook was refused: then the mod's toast below shows it.
+    if (g_gameHelpBox) {
+        static std::string lastHint;
+        static ULONGLONG lastHintUntil = 0;
+        if (lastHint == text && now < lastHintUntil) return;  // same notice still up: don't stack another box
+        const char* nl = std::strstr(text, "~n~");
+        const std::string title = nl ? std::string(text, nl) : std::string();
+        const char* body = nl ? nl + 3 : text;
+        if (nl && *body && std::strlen(body) <= 250 &&
+            (shvi::natives::ZOE::_GET_FEATURES() & shvi::natives::ZOE::FEATURE_HINT) &&
+            shvi::natives::ZOE::_SHOW_HINT(title.c_str(), body, static_cast<float>(ms < 1500 ? 1500 : ms) / 1000.0f) != 0) {
+            lastHint = text;
+            lastHintUntil = now + static_cast<ULONGLONG>(ms < 1500 ? 1500 : ms);
             return;
         }
     }
@@ -242,7 +266,7 @@ std::string g_settingsPath, g_savePath, g_turfPath;
 bool g_realCash = false;
 bool g_autoDreQuan = false;  // play_as_drequan: (old) tried SET_PLAYER_MODEL, which the game ignores
 bool g_swapIni = true;       // auto_drequan: turn on Larp's built-in protagonist swap as Tal KB
-bool g_keepTal = true;       // keep_tal: without M0, the mod itself keeps you Tal KB (re-applied after deaths, loads, missions)
+bool g_keepTal = false;      // keep_tal: without M0, the mod itself keeps you Tal KB (re-applied after deaths, loads, missions)
 bool g_showBlips = true;
 
 // Key presses from the window thread, handled on the script fiber.
@@ -273,6 +297,9 @@ struct Buyer {
     float bestDist = 1e9f;   // closest it has come to you
     int lastProgressMs = 0;  // when it last got closer
     bool fallback = false;   // switched to the go-to-coordinate task
+    int promptId = 0;        // #15: the game's "Sell" prompt on him (0 = none)
+    int promptAt = 0;
+    bool promptDone = false; // pressed, timed out or not available: go on with the deal
 };
 
 struct Corner {
@@ -298,6 +325,7 @@ bool g_dirty = true;  // state changed: rebuild the menu
 bool g_saveDue = false;
 // From corner_life.inc (included further down).
 bool Posted(int i);
+bool Jailed(int i);
 void LifeCrewRemoved(int i);
 void LifeOpenedCorner();
 bool LifeStockOk(int plug, corner::Product p, int units);
@@ -626,7 +654,7 @@ bool SetPlayerModel(std::uint64_t model, const char* label) {
 // SET_PLAYER_MODEL is ignored for story characters on this build, and outfit-only swaps leave Jason headless
 // (the head is part of the look). So: create a real cs_tal_kb ped with the game's create-ped wrapper (the call
 // that spawns Boobie), hand the player to it with _CHANGE_PLAYER_TO_PED, and park Jason hidden and frozen so
-// F8 can hand you back. _CHANGE_PLAYER_TO_PED's flags are unknown: each attempt tries the next set and logs it.
+// F1 can hand you back. _CHANGE_PLAYER_TO_PED's flags are unknown: each attempt tries the next set and logs it.
 bool M0SwapPresent();
 bool g_m0Loaded = false;
 struct TalSwap {
@@ -670,7 +698,7 @@ void TalGiveUp(const char* why) {
     TalEndSpawn();
     TalDeletePed(g_tal.tal);
     Log(Fmt("corner: Tal KB swap: giving up (%s)", why).c_str());
-    Help("~r~Couldn't make you Tal KB~s~ on this game version without M0. Staying Jason. F8 tries again.", 6000);
+    Help("~r~Couldn't make you Tal KB~s~ on this game version without M0. Staying Jason. F1 tries again.", 6000);
 }
 bool TalCanCall() {
     return Has("_CHANGE_PLAYER_TO_PED") && SHVI_API_HAS(shvi::api(), script_function_call) && SHVI_API_HAS(shvi::api(), script_object_pin);
@@ -740,7 +768,7 @@ void TalStep() {
                 g_tal.jason = old;
                 TalHide(old, true);
                 g_tal.fails = 0;
-                Help("Playing as Tal KB. F8 to switch back.", 3000);
+                Help("Playing as Tal KB. F1 to switch back.", 3000);
                 Log(Fmt("corner: Tal KB swap: done with flag set %d", g_tal.variant).c_str());
             } else {
                 TalDeletePed(g_tal.tal);
@@ -757,7 +785,7 @@ void TalStep() {
     if (Has("IS_SCREEN_FADED_OUT") && shvi::invoke<bool>(shvi::sdk::EngineHash("IS_SCREEN_FADED_OUT"))) return;
     TalStartSpawn(me);
 }
-// F8 back: give you your old ped again, drop Tal KB.
+// F1 back: give you your old ped again, drop Tal KB.
 void TalSwitchBack() {
     const Ref me = A::PLAYER_PED_ID();
     TalEndSpawn();
@@ -770,14 +798,29 @@ void TalSwitchBack() {
             if (SameModel(ModelOf(old), kModelDreQuan)) TalDeletePed(old);
             g_tal.jason = Ref{};
             g_tal.tal = Ref{};
-            Help("Switched back. F8 to be Tal KB again.", 3000);
+            Help("Switched back. F1 to be Tal KB again.", 3000);
             return;
         }
         TalHide(g_tal.jason, true);
     }
     Help("Couldn't switch back right now. Dying or reloading gives you your character back.", 5000);
 }
+bool PswapLoaded();
+bool PswapIsOn();
+bool PswapSetOn(bool on);
 void ToggleDreQuan() {
+    if (PswapLoaded()) {  // the Protagonist Swap Mod does Tal KB; F1 only turns it on or off
+        const bool on = !PswapIsOn();
+        if (!PswapSetOn(on)) { Help("~r~Couldn't change protagonist-swap.ini.~s~ Use its F5 menu instead.", 5000); return; }
+        Log(on ? "corner: F1 -> Protagonist Swap Mod on" : "corner: F1 -> Protagonist Swap Mod off");
+        Help(on ? "Tal KB on (Protagonist Swap Mod). F1 to go back." : "Back to Jason's own look. F1 for Tal KB.", 3000);
+        return;
+    }
+    if (!M0SwapPresent() && !g_m0Loaded) {  // our own look loader froze the game (crash 12-10 02:28): off without a swap mod
+        Help("Tal KB needs the Protagonist Swap Mod: put protagonist-swap.dll in Larp\\mods and restart.", 6000);
+        Log("corner: F1 without a swap mod: the mod's own Tal KB look is off (it froze the game)");
+        return;
+    }
     const Ref me = A::PLAYER_PED_ID();
     if (!CanSwapNow(me)) {
         Help("Can't switch character right now (get on foot first).", 3000);
@@ -824,7 +867,7 @@ int g_reqLook = -1;
 int g_state = 0;            // 0 not checked, 1 hook live, -1 off for this session
 std::uintptr_t g_b = 0;
 DressFn g_orig = nullptr;
-volatile bool g_on = false;     // F8: wear Tal KB's look
+volatile bool g_on = false;     // F1: wear Tal KB's look
 volatile bool g_ready = false;  // g_key built and streamed
 OutfitKey g_key{};              // Tal KB's look (persistent: the game may hold the pointer)
 OutfitKey g_jasonKey{};         // the last look the game gave Jason, to switch back
@@ -963,6 +1006,7 @@ void TalLookStep(const Ref& me) {
     if (g_now - nextMs < 0) return;
     nextMs = g_now + 300;
     if (!g_keepTal && !g_on) return;
+    if (PswapLoaded()) return;  // the Protagonist Swap Mod hooks the same dress function: never stack ours on it
     M0SwapPresent();
     if (g_m0Loaded) return;  // M0 hooks the same dress function: leave the look to it, never stack hooks
     if (!Install()) return;
@@ -970,7 +1014,7 @@ void TalLookStep(const Ref& me) {
     if (SameModel(ModelOf(me), kModelJason)) g_jasonMI = PlayerMI();  // you're Jason underneath, always
     g_on = g_keepTal;
     if (!g_on) {
-        if (applied != -1 && g_haveJason && g_ready) {  // F8 off: give Jason his own look back
+        if (applied != -1 && g_haveJason && g_ready) {  // F1 off: give Jason his own look back
             OutfitKey j = g_jasonKey;
             g_ready = false;  // the hook stops swapping first
             ApplySafe(&j);
@@ -982,13 +1026,20 @@ void TalLookStep(const Ref& me) {
         return;
     }
     if (!g_jasonMI) return;  // not Jason right now (a mission character?): wait
+    static int firstSeenMs = 0;  // play.log 12-10: loading the look 0.3 s after the save hit a game assert; let the world settle
+    if (!firstSeenMs) firstSeenMs = g_now ? g_now : 1;
+    if (g_now - firstSeenMs < 15000) return;
     if (!g_ready || built != g_look) {
         if (built != g_look) { waitMs = g_now; built = g_look; g_ready = false; }
         const int r = BuildSafe(g_look);
         if (r == 1) { g_ready = true; Log(Fmt("corner: Tal KB look %d ready (model id %u, outfit %08X:%08X, thread %lu)", g_look, g_modelId, g_key.a, g_key.b, GetCurrentThreadId()).c_str()); }
-        else if (r < 0 || g_now - waitMs > 20000) {
+        else if (r == -2) {  // the game faulted inside the look load: retrying left the screen black (play.log 12-10)
+            g_keepTal = false; g_on = false; fails = 0; DropReq();
+            Log("corner: Tal KB look: the game faulted loading it; off for this session");
+            Help("~r~Tal KB's look broke on this game version~s~ and is off. Restart the game if the screen goes black.", 8000);
+        } else if (r < 0 || g_now - waitMs > 20000) {
             Log(Fmt("corner: Tal KB look: couldn't load Tal KB's look (%d); trying again in a minute", r).c_str());
-            if (++fails >= 3) { g_keepTal = false; g_on = false; Help("~r~Couldn't load Tal KB's look~s~ on this game version. Staying Jason's look. F8 tries again.", 6000); fails = 0; }
+            if (++fails >= 3) { g_keepTal = false; g_on = false; Help("~r~Couldn't load Tal KB's look~s~ on this game version. Staying Jason's look. F1 tries again.", 6000); fails = 0; }
             DropReq();
             nextMs = g_now + 60000; built = -1;
             return;
@@ -996,7 +1047,7 @@ void TalLookStep(const Ref& me) {
     }
     if (applied != g_look && CanSwapNow(me)) {
         OutfitKey k = g_key;
-        if (ApplySafe(&k)) { applied = g_look; fails = 0; Help("Looking like Tal KB. You're still Jason underneath. F8 to switch back.", 3000); }
+        if (ApplySafe(&k)) { applied = g_look; fails = 0; Help("Looking like Tal KB. You're still Jason underneath. F1 to switch back.", 3000); }
         Log(Fmt("corner: Tal KB look %d applied: %d (hook swaps so far %ld)", g_look, applied == g_look, g_swaps).c_str());
     }
     if (g_swaps != lastSwaps) { Debug(Fmt("corner: Tal KB look: game re-dressed Jason, swapped (%ld)", g_swaps).c_str()); lastSwaps = g_swaps; }
@@ -1053,12 +1104,79 @@ bool M0SwapPresent() {
         g_m0Loaded = m0;  // M0 hooks the dress function: never stack ours on it, ini or not
         known = GetFileAttributesA(ini.c_str()) != INVALID_FILE_ATTRIBUTES && m0;
         Log(known ? Fmt("corner: M0 found (%s); M0 handles Tal KB's look, the mod's own look hook stays off", m0Name.c_str()).c_str()
-                  : "corner: no M0; the mod keeps you Tal KB itself (F8 toggles)");
+                  : GetModuleHandleA("protagonist-swap.dll") ? "corner: no M0; the Protagonist Swap Mod handles Tal KB (F1 toggles it)"
+                  : "corner: no M0 and no Protagonist Swap Mod; the mod's own Tal KB look (F1) is experimental");
     }
     return known == 1;
 }
+// The Protagonist Swap Mod (GPL-3, github.com/Sweet-Victory; Larp loads it from Larp\mods\protagonist-swap.dll).
+// It dresses Jason as Tal KB on the game's own thread; our own look code would hook the same dress function, so
+// with it loaded ours stays off and F1 only flips its "mod = on/off" (it re-reads its ini every second).
+std::string PswapIni() {
+    static std::string ini;
+    static bool looked = false;
+    if (!looked) {
+        looked = true;
+        if (HMODULE m = GetModuleHandleA("protagonist-swap.dll")) {
+            char p[MAX_PATH] = {};
+            if (GetModuleFileNameA(m, p, MAX_PATH)) {
+                ini = p;
+                ini = ini.substr(0, ini.find_last_of('\\') + 1) + "protagonist-swap.ini";
+            }
+            Log(Fmt("corner: Protagonist Swap Mod loaded (%s); it handles Tal KB, F1 turns it on/off", ini.c_str()).c_str());
+        }
+    }
+    return ini;
+}
+bool PswapLoaded() { return !PswapIni().empty(); }
+// Sets "mod = on|off" in its ini. Returns false if the file can't be read or written.
+bool PswapSetOn(bool on) {
+    const std::string path = PswapIni();
+    std::FILE* f = std::fopen(path.c_str(), "rb");
+    if (!f) return false;
+    std::string text, line;
+    char buf[4096];
+    std::size_t n;
+    while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) text.append(buf, n);
+    std::fclose(f);
+    std::string out;
+    bool done = false;
+    std::size_t at = 0;
+    while (at < text.size()) {
+        std::size_t e = text.find('\n', at);
+        if (e == std::string::npos) e = text.size(); else ++e;
+        line = text.substr(at, e - at);
+        if (!done && line.rfind("mod", 0) == 0 && line.find('=') != std::string::npos && line.find_first_not_of(" \t", 3) == line.find('=')) {
+            line = std::string("mod = ") + (on ? "on" : "off") + "\r\n";
+            done = true;
+        }
+        out += line;
+        at = e;
+    }
+    if (!done) out = std::string("mod = ") + (on ? "on" : "off") + "\r\n" + out;
+    const std::string tmp = path + ".zoelife.tmp";  // not ".new": the swap mod saves through protagonist-swap.ini.new
+    f = std::fopen(tmp.c_str(), "wb");
+    if (!f) return false;
+    const bool ok = std::fwrite(out.data(), 1, out.size(), f) == out.size();
+    std::fclose(f);
+    if (ok && MoveFileExA(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) return true;
+    DeleteFileA(tmp.c_str());
+    return false;
+}
+bool PswapIsOn() {
+    std::FILE* f = std::fopen(PswapIni().c_str(), "rb");
+    if (!f) return false;
+    char line[512];
+    bool on = true;
+    while (std::fgets(line, sizeof(line), f))
+        if (std::strncmp(line, "mod", 3) == 0 && std::strchr(line, '=')) { on = std::strstr(line, "off") == nullptr; break; }
+    std::fclose(f);
+    return on;
+}
+
 void TalLookStep(const Ref& me);
 void KeepTalStep() {
+    if (PswapLoaded()) return;  // the Protagonist Swap Mod keeps you Tal KB
     if (M0SwapPresent() && g_swapIni) return;  // M0 keeps you Tal KB
     TalLookStep(A::PLAYER_PED_ID());
 }
@@ -1213,6 +1331,7 @@ enum BlipCat {
 };
 bool g_blipFocus = true;  // Map Icons > Deal Focus: only Boobie and Yaz until a deal is taken
 int BlipAddAt(int cat, const Vec3& at);
+void BuyerSonar(const Ref& r);
 int BlipAddRadius(int cat, const Vec3& at, float radius);
 int BlipAddEntity(int cat, const Ref& r);
 
@@ -1227,7 +1346,7 @@ void MakeBlips() {
     // Turf: a circle on the map over every hood and hot spot (area style, seen in the game's scripts).
     int turfOk = 0;
     turfOk = -1;  // drawn per owner by the street-life layer
-    Log(Fmt("corner: blips -> plug %d (exists %d), first property %d, turf circles %d of %d (0 means the game refused)",
+    Log(Fmt("corner: blips -> plug %d (exists %d), first property %d, turf circles: see the \"turf circles made\" line (%d/%d)",
             g_blips.plug, g_blips.plug && Has("DOES_BLIP_EXIST") ? A::DOES_BLIP_EXIST(g_blips.plug) : -1, g_blips.props[0], turfOk,
             static_cast<int>(g_set.turf.size())).c_str());
 }
@@ -1324,6 +1443,9 @@ struct PropJob {
     std::uint64_t task = 0, pin = 0;
     int startMs = 0, tries = 0;
     bool waiting = false;  // waiting for a tick that may create objects
+    bool placed = false;   // #26: set on the ground at `at` (stall furniture), not held
+    Vec3 at{};
+    float heading = 0.0f;
 };
 struct LiveProp {
     int id = 0;
@@ -1340,7 +1462,7 @@ bool g_propsOff = false;  // spawning failed hard: deals run without props
 bool g_handoffProps = false;
 
 void StartPropCall(PropJob& j) {
-    const Vec3 p = Valid(j.holder) && A::DOES_ENTITY_EXIST(j.holder) ? A::GET_ENTITY_COORDS(j.holder, false) : g_pos;
+    const Vec3 p = j.placed ? j.at : Valid(j.holder) && A::DOES_ENTITY_EXIST(j.holder) ? A::GET_ENTITY_COORDS(j.holder, false) : g_pos;
     std::uint64_t a[10] = {};
     a[0] = j.model;
     a[1] = shvi_f2u(p.x) | (shvi_f2u(p.y) << 32);
@@ -1395,13 +1517,47 @@ void DropProp(int id, int delayMs = 0) {
         if (p.id == id) p.deleteAtMs = g_now + (delayMs > 0 ? delayMs : 1);
 }
 
+// #26: put a prop on the ground (not a pickup model!). Returns an id for DropProp.
+int PlaceProp(std::uint64_t model, const Vec3& at, float heading) {
+    if (g_propsOff || !SHVI_API_HAS(shvi::api(), script_function_call) || !SHVI_API_HAS(shvi::api(), script_object_pin)) return 0;
+    PropJob j;
+    j.id = g_nextPropId++;
+    j.model = model;
+    j.placed = true; j.at = at; j.heading = heading;
+    StartPropCall(j);
+    g_propJobs.push_back(j);
+    return j.id;
+}
+// #26/#28: a corner stall: a stool and a cooler (no table model known yet) next to you when the corner opens; gone when it
+// closes. Models are from the game's model list (prop_am_*); none are pickups. ini corner_stall=0 turns it off.
+constexpr std::uint64_t kStallStool = 0x89E53EDD3F149EABull;   // prop_am_chair_stool_06a
+constexpr std::uint64_t kStallCooler = 0x284DF2EE84C33BB3ull;  // prop_am_champagne_bleuterd_cooler_01a
+std::vector<int> g_stallProps;
+void StallDown() { for (int id : g_stallProps) DropProp(id, 0); g_stallProps.clear(); }
+void StallUp(const Vec3& at, float heading) {
+    StallDown();
+    const float h = heading * 0.0174533f;
+    auto off = [&](float side, float fwd) { return V(at.x + std::cos(h) * side - std::sin(h) * fwd, at.y + std::sin(h) * side + std::cos(h) * fwd, at.z); };
+    if (int id = PlaceProp(kStallStool, off(1.2f, 0.0f), heading)) g_stallProps.push_back(id);
+    if (int id = PlaceProp(kStallCooler, off(-1.1f, 0.3f), heading)) g_stallProps.push_back(id);
+}
+// #29: remove every prop the mod made (stall, hand-off bags, cash), e.g. after something got stuck.
+void CleanupProps() {
+    for (PropJob& j : g_propJobs) if (j.pin) shvi::script_object_unpin(j.pin);
+    g_propJobs.clear();
+    for (LiveProp& p : g_props) p.deleteAtMs = g_now + 1;
+    g_stallProps.clear();
+}
+
 void Attach(const Ref& obj, const Ref& ped) {
     int bone = A::GET_PED_BONE_INDEX(ped, g_handBone);
     if (bone < 0) bone = 0;  // unknown bone id on VI: at least keep it on the ped
     A::ATTACH_ENTITY_TO_ENTITY(obj, ped, bone, V(0.10f, 0.02f, -0.02f), V(0.0f, 0.0f, 0.0f), false, false, false, false, 0);
 }
 
+std::atomic<bool> g_cleanupProps{false};  // set from the menu, done on the game tick
 void StepProps() {
+    if (g_cleanupProps.exchange(false)) CleanupProps();
     for (std::size_t i = 0; i < g_propJobs.size();) {
         PropJob& j = g_propJobs[i];
         bool remove = false;
@@ -1421,7 +1577,15 @@ void StepProps() {
             if (status == 5 || !read || g_now - j.startMs > 3000) {
                 if (j.pin) shvi::script_object_unpin(j.pin);
                 j.pin = 0;
-                if (status == 5 && Valid(made)) {
+                if (status == 5 && Valid(made) && j.placed) {  // stall furniture: stand it up where it belongs
+                    A::SET_ENTITY_COORDS(made, j.at, false, false, false, false, 0.0f);
+                    A::SET_ENTITY_HEADING(made, j.heading);
+                    if (Has("PLACE_OBJECT_ON_GROUND_PROPERLY")) A::PLACE_OBJECT_ON_GROUND_PROPERLY(made, false, false);
+                    A::FREEZE_ENTITY_POSITION(made, true);
+                    g_props.push_back(LiveProp{j.id, made, 0});
+                    Log(Fmt("corner: stall prop %d (model %016llX) placed", j.id, static_cast<unsigned long long>(j.model)).c_str());
+                    remove = true;
+                } else if (status == 5 && Valid(made)) {
                     const bool held = Valid(j.holder) && A::DOES_ENTITY_EXIST(j.holder);
                     if (held) Attach(made, j.holder);
                     // Never leave a prop loose: drug bags and cash rolls are pickups in this game, so one on the
@@ -1466,9 +1630,54 @@ void FaceEachOther(const Ref& a, const Ref& b) {
 }
 
 // ---- buyers -----------------------------------------------------------------------------------------
+// ---- #15: the game's own press prompt on a buyer (standalone interaction + ported VISE prompt text) ----------
+// Natives from VISE's 1.0.2.1 table (prompt_helpers.luau): register(definition 0x86466347, coords, entity, offset,
+// offset_flag, false, 0, false) -> id; grant; completed?; unregister. Any failure: no prompt, the deal goes on.
+namespace prompt {
+constexpr std::uint32_t kDefinition = 0x86466347u;
+int Add(const Ref& on, const char* words) {
+    if (!Has("_REGISTER_STANDALONE_INTERACTION") || !Has("_GRANT_INTERACTION") || !Valid(on)) return 0;
+    const shvi_api* a = shvi::api();
+    a->native_init(shvi::sdk::EngineHash("_REGISTER_STANDALONE_INTERACTION"));
+    a->native_push64(kDefinition);
+    a->native_push64(0); a->native_push64(0);           // coords (ignored with an entity)
+    a->native_push64(on.lo); a->native_push64(on.hi);   // the buyer
+    a->native_push64(0); a->native_push64(0);           // offset vector: on the entity
+    a->native_push64(0); a->native_push64(0); a->native_push64(0); a->native_push64(0);
+    const std::uint64_t* rr = a->native_call();
+    const int id = rr ? static_cast<int>(*rr & 0xFFFFFFFFu) : 0;
+    if (!id) return 0;
+    shvi::natives::ZOE::_SET_INTERACTION_PROMPT_TEXT(id, words);
+    a->native_init(shvi::sdk::EngineHash("_GRANT_INTERACTION"));
+    a->native_push64(static_cast<std::uint32_t>(id));
+    a->native_call();
+    Log(Fmt("corner: sell prompt %d up", id).c_str());
+    return id;
+}
+bool Pressed(int id) {
+    if (!id || !Has("_GET_HAS_INTERACTION_BEEN_COMPLETED")) return false;
+    const shvi_api* a = shvi::api();
+    a->native_init(shvi::sdk::EngineHash("_GET_HAS_INTERACTION_BEEN_COMPLETED"));
+    a->native_push64(static_cast<std::uint32_t>(id));
+    const std::uint64_t* rr = a->native_call();
+    return rr && (*rr & 0xFF) != 0;
+}
+void Remove(int& id) {
+    if (!id) return;
+    if (Has("_UNREGISTER_STANDALONE_INTERACTION")) {
+        const shvi_api* a = shvi::api();
+        a->native_init(shvi::sdk::EngineHash("_UNREGISTER_STANDALONE_INTERACTION"));
+        a->native_push64(static_cast<std::uint32_t>(id));
+        a->native_call();
+    }
+    id = 0;
+}
+}  // namespace prompt
+
 void DropProp(int id, int delayMs);
 bool SafeToTask(const Ref& r);
 void ReleaseBuyer() {
+    prompt::Remove(g.buyer.promptId);
     if (g.buyer.state == BuyerState::Dealing) {
         DropProp(g_dealProps.product, 0);
         DropProp(g_dealProps.cash, 0);
@@ -1557,6 +1766,7 @@ void CallBuyer(const Ref& me, const Ref& r, int now) {
     A::CLEAR_PED_TASKS(r, true, false);
     A::TASK_GO_TO_ENTITY(r, me, -1, 1.0f, g_set.dealDistance * 0.6f);
     A::SET_PED_KEEP_TASK(r, true);
+    BuyerSonar(r);
     Debug(Fmt("corner: buyer %08llx called from %.1fm", static_cast<unsigned long long>(r.lo),
               Dist(A::GET_ENTITY_COORDS(r, false), A::GET_ENTITY_COORDS(me, false))).c_str());
 }
@@ -1612,9 +1822,52 @@ void FinishDeal(const Ref& me) {
     ReleaseBuyer();
 }
 
+namespace gpsn {
+inline bool SetWaypoint(const Vec3& at) {
+    if (!Has("_SET_NEW_WAYPOINT_AT_COORD")) return false;
+    const shvi_api* a = shvi::api();
+    a->native_init(shvi::sdk::EngineHash("_SET_NEW_WAYPOINT_AT_COORD"));
+    a->native_push64(shvi::to_slot(at.x));
+    a->native_push64(shvi::to_slot(at.y));
+    a->native_push64(shvi::to_slot(at.z));
+    a->native_push64(0);
+    a->native_call();
+    if (!Has("IS_WAYPOINT_ACTIVE") || !A::IS_WAYPOINT_ACTIVE()) return false;
+    if (!Has("_GET_WAYPOINT_COORDS")) return true;
+    const Vec3 w = A::_GET_WAYPOINT_COORDS();  // a waypoint the player already had doesn't count as ours
+    return std::fabs(w.x - at.x) < 30.0f && std::fabs(w.y - at.y) < 30.0f;
+}
+// Is the game's waypoint still the one we set? (Don't clear one the player put down since.)
+inline bool WaypointIsOurs(const Vec3& at) {
+    if (!Has("IS_WAYPOINT_ACTIVE") || !A::IS_WAYPOINT_ACTIVE()) return false;
+    if (!Has("_GET_WAYPOINT_COORDS")) return true;
+    const Vec3 w = A::_GET_WAYPOINT_COORDS();
+    return std::fabs(w.x - at.x) < 30.0f && std::fabs(w.y - at.y) < 30.0f;
+}
+inline void ClearWaypoint() {
+    const shvi_api* a = shvi::api();
+    if (Has("CLEAR_GPS_PLAYER_WAYPOINT")) { a->native_init(shvi::sdk::EngineHash("CLEAR_GPS_PLAYER_WAYPOINT")); a->native_call(); }
+    else if (Has("SET_WAYPOINT_OFF")) A::SET_WAYPOINT_OFF();
+}
+inline void RadarZoom(int z) {
+    if (!Has("SET_RADAR_ZOOM")) return;
+    const shvi_api* a = shvi::api();
+    a->native_init(shvi::sdk::EngineHash("SET_RADAR_ZOOM"));
+    a->native_push64(static_cast<std::uint32_t>(z));
+    a->native_call();
+}
+}  // namespace gpsn
+// Buyer walking up: a sonar ping on him (minimap). The sonar type hash isn't known for this build; the
+// default is a guess and buyer_sonar_hash in zoelife.ini overrides it (0 = off).
+void BuyerSonar(const Ref& r) {
+    if (!g_set.sonarHash || !Has("_TRIGGER_SONAR_BLIP_ON_ENTITY") || !Valid(r)) return;
+    A::_TRIGGER_SONAR_BLIP_ON_ENTITY(g_set.sonarHash, r, 1.0f);
+}
 void CloseCorner(const char* why) {
     ReleaseBuyer();
     g.open = false;
+    if (g_set.radarZoomDeal) gpsn::RadarZoom(0);
+    StallDown();
     Changed();
     Help(why);
 }
@@ -1633,6 +1886,8 @@ void OpenCorner() {
         Help("Nobody's buying out here. Get to the hood.~n~F9 > Street > Territory shows your turf.", 4000);
     } else {
         g.open = true;
+        if (g_set.radarZoomDeal) gpsn::RadarZoom(g_set.radarZoomDeal);  // see buyers coming
+        if (g_set.cornerStall) StallUp(g_pos, A::GET_ENTITY_HEADING(g_me));
         LifeOpenedCorner();
         g.spot = g_pos;
         g.turf = turf;
@@ -1644,7 +1899,7 @@ void OpenCorner() {
                             g_set.stash[g.product], Money(g_set.earnings).c_str());
         if (turf < 0 || g_set.turf[turf].kind == corner::TurfKind::Hot)
             m += "~n~Hot spot: buyers pay more, but people talk.";
-        m += "~n~F11 close, PgUp product, F9 menu";
+        m += "~n~End close, PgUp product, F9 menu";
         Help(m, 7000);
         g_dirty = true;
     }
@@ -1992,6 +2247,14 @@ void BuyProduct(corner::Product p, int units) {
 void GuideFrontTexted();
 void Text(const char* body, int ms = 9000) { Help(Fmt("~b~TEXT - Boobie~s~~n~%s", body), ms); }
 
+// Front deadline as game time: "2 days 6 hours" (1 in-game day = corner::kGameDayMinutes minutes of play).
+std::string DueText(int playMinutes) {
+    if (playMinutes < 0) playMinutes = -playMinutes;
+    const int gameHours = playMinutes * 24 / corner::kGameDayMinutes;
+    const int d = gameHours / 24, h = gameHours % 24;
+    if (d > 0) return h ? Fmt("%d day%s %d hour%s", d, d == 1 ? "" : "s", h, h == 1 ? "" : "s") : Fmt("%d day%s", d, d == 1 ? "" : "s");
+    return Fmt("%d hour%s", h, h == 1 ? "" : "s");
+}
 int g_introNextMs = 0;
 // The only scripted part: Boobie's text, then the pickup at Jack of Hearts. After that you're on your own.
 void StepIntro() {
@@ -2006,17 +2269,30 @@ void StepIntro() {
         return;
     }
     if (g_set.introStage == 1) {
-        if (WithPlug()) {
+        // Tester (Build 9): the front was taken without asking. Now Boobie offers; you take it in F9 > Boobie.
+        static int askedMs = 0;
+        if (WithPlug() && (!askedMs || g_now - askedMs > 60000)) {
+            askedMs = g_now;
+            Text("You here. I got a pound for you on the front, or buy your own if you got it.~n~Open ~y~F9 > Boobie~s~: Take The Front.", 9000);
+        }
+    }
+}
+void TakeFrontNow() {
+    if (g_set.introStage != 1) return;
+    if (!WithPlug()) { Help(Fmt("Take the front from Boobie in person (%.0fm away).", PlugDist()), 3000); return; }
+    {
+        {
             corner::TakeFront(g_set);
             g_set.earnings += 50;  // bag money, on the tab
             g_set.debt += 50;
-            Help(Fmt("Boobie: \"That's a whole pound. %d eighths. You owe me %s.~n~You got %d minutes to get it back to me.\"",
-                     g_set.frontUnits, Money(g_set.frontPrice + 50).c_str(), g_set.frontDueMinutes), 9000);
+            Help(Fmt("Boobie: \"That's a whole pound. %d eighths. You owe me %s.~n~You got %s to get it back to me.\"",
+                     g_set.frontUnits, Money(g_set.frontPrice + 50).c_str(), DueText(g_set.frontDueMinutes).c_str()), 9000);
             Text("Here's $50 too, it's on the tab. You can't sell loose: every sale needs a baggie. Any gas station got 'em, 100 for $25.", 12000);
             GuideFrontTexted();  // this is the guide's step 3 text
             g_set.introStage = 3;
             Changed();
             SaveNow();
+            Help(Fmt("~g~Got it:~s~ %d %s on you. Press ~y~I~s~ for your inventory, or check F9 > YOU.", g_set.stash[corner::Weed], g_set.rules[corner::Weed].name), 6000);
         }
     }
 }
@@ -2027,9 +2303,9 @@ void DebtTick() {
     const bool fee = corner::DebtMinute(g_set);
     const int left = g_set.frontDueMinutes - g_set.debtMinutes;
     if (fee)
-        Text(Fmt("You late. That's %d%% on top. You owe %s now. I'm not gon keep asking.", g_set.lateFeePct, Money(g_set.debt).c_str()).c_str());
-    else if (left == 30 || left == 10)
-        Text(Fmt("%d minutes. I want my %s.", left, Money(g_set.debt).c_str()).c_str(), 6000);
+        Text(Fmt("You late. Another %d%% of the front on top. You owe %s now. I'm not gon keep asking.", g_set.lateFeePct, Money(g_set.debt).c_str()).c_str());
+    else if (left == corner::kGameDayMinutes || left == corner::kGameDayMinutes / 4)
+        Text(Fmt("%s left. I want my %s.", DueText(left).c_str(), Money(g_set.debt).c_str()).c_str(), 6000);
     else if (left == 0)
         Text(Fmt("Time's up. %s. No more work till you pay me.", Money(g_set.debt).c_str()).c_str());
     Changed();
@@ -2328,7 +2604,7 @@ Ref g_crewHomeOf[corner::kMaxCrew] = {};
 // The spawn finished? Find the new person in your colors and put them on.
 int FirstEmptySlot() {
     for (int i = 0; i < g_set.crewCount; ++i)
-        if (!Valid(g_crew.ped[i]) && !Posted(i)) return i;
+        if (!Valid(g_crew.ped[i]) && !Posted(i) && !Jailed(i)) return i;
     return -1;
 }
 int g_crewFillLeft = 0;  // roster spawns still to start after this one (Call the Crew fills every empty spot)
@@ -2430,7 +2706,7 @@ int CallCrew(bool quiet = false) {
     int came = 0;
     if (g_set.streetRecruits)
         for (int i = 0; i < g_set.crewCount; ++i) {
-            if (Valid(g_crew.ped[i]) || Posted(i)) continue;
+            if (Valid(g_crew.ped[i]) || Posted(i) || Jailed(i)) continue;
             const Ref r = PickRecruit(g_me);
             if (!Valid(r) || !JoinCrew(g_me, r, g_set.crewRank[i])) break;
             g_crew.ped[i] = r;
@@ -2438,7 +2714,7 @@ int CallCrew(bool quiet = false) {
         }
     // Everyone missing gets spawned, one after another (each spawn takes a moment).
     int missing = 0;
-    for (int i = 0; i < g_set.crewCount; ++i) missing += !Valid(g_crew.ped[i]) && !Posted(i);
+    for (int i = 0; i < g_set.crewCount; ++i) missing += !Valid(g_crew.ped[i]) && !Posted(i) && !Jailed(i);
     g_crewFillLeft = missing;
     ContinueFill();
     if (!quiet)
@@ -3160,6 +3436,9 @@ void BuildMenu() {
     if (WashOn())
         root.Button("Clean Money", [] {}).Tag(Money(CleanMoney()), kGreen)
             .Hint(g_set.realMoney ? "Goes into your real wallet." : "Safe from busts. Spent after your dirty cash runs out.");
+    for (int p = 0; p < corner::ProductCount; ++p)  // tester: product you're holding wasn't shown anywhere
+        if (g_set.stash[p] > 0) root.Button(Fmt("On you: %s", g_set.rules[p].name), [] {}).Tag(Fmt("%d", g_set.stash[p]), kGreen)
+            .Hint("What you're carrying. Press I for the full inventory.");
     root
         .Button("Owe Boobie", [] {})
         .Tag(g_set.debt > 0 ? Money(g_set.debt) : "SQUARE", g_set.debt > 0 ? (corner::Late(g_set) ? kRed : kGold) : kGreen)
@@ -3197,7 +3476,7 @@ void BuildMenu() {
 
     street.Section("CORNER")
         .Button(g.open ? "Close corner" : "Open corner here", [] { g_keyToggle = true; })
-        .Tag(g.open ? "OPEN" : "CLOSED", g.open ? kGreen : kGrey).Hint("F11 does the same.");
+        .Tag(g.open ? "OPEN" : "CLOSED", g.open ? kGreen : kGrey).Hint("End does the same.");
     std::vector<std::string> names;
     for (int p = 0; p < corner::ProductCount; ++p)
         names.push_back(corner::Unlocked(g_set, static_cast<corner::Product>(p)) ? g_set.rules[p].name
@@ -3257,13 +3536,16 @@ void BuildMenu() {
                     Help("Boobie's back at Jack of Hearts.", 3000);
                 });
     }
+    if (g_set.introStage == 1)
+        plug.Button("Take The Front", [] { TakeFrontNow(); }).Tag(Fmt("OWE %s", Money(g_set.frontPrice + 50).c_str()), kGold).Dim(!with)
+            .Hint(Fmt("A pound on credit plus $50 for baggies. Due in %s (game time).", DueText(g_set.frontDueMinutes).c_str()));
     plug.Button("Set GPS to Boobie", [] { SetGps("Boobie", PlugPos()); }).Hint("Drop a pin and follow the readout. You drive there.");
     if (g_set.debt > 0)
         plug.Button("Pay What You Owe", [] { PayBoobie(); })
             .Tag(Money(g_set.debt), corner::Late(g_set) ? kRed : kGold)
             .Dim(!with || g_set.earnings <= 0)
-            .Hint(corner::Late(g_set) ? "You're late: no re-ups and fees stack every 10 minutes."
-                                      : Fmt("Due in %d minutes of play.", g_set.frontDueMinutes - g_set.debtMinutes));
+            .Hint(corner::Late(g_set) ? "You're late: no re-ups, and 5% of the front is added each game day (up to 10 times)."
+                                      : Fmt("Due in %s (game time).", DueText(g_set.frontDueMinutes - g_set.debtMinutes).c_str()));
     plug.Int("Amount", &g_plugQty, 5, 200, 5, [] { g_dirty = true; }).Hint("25+ is 5% off, 50+ 10% off, 100+ 15% off.");
     plug.Section("RE-UP");
     for (int p = 0; p < corner::ProductCount; ++p) {
@@ -3467,7 +3749,7 @@ void BuildMenu() {
 
     // Player.
     player.Section("YOU");
-    player.Button("Play As Tal KB / Switch Back", [] { g_keyModel = true; }).Hint("F8 does the same.");
+    player.Button("Play As Tal KB / Switch Back", [] { g_keyModel = true; }).Hint("F1 does the same.");
     player.Button(g_life.homeSet ? "Move Home Here" : "Set Home Here", [] {
         if (!Valid(g_me)) return;
         g_life.homeSet = true; g_life.homeX = g_pos.x; g_life.homeY = g_pos.y; g_life.homeZ = g_pos.z; g_life.homeH = A::GET_ENTITY_HEADING(g_me);
@@ -3529,6 +3811,8 @@ void BuildMenu() {
         .Hint("During a deal, press D-pad Right / G in the green for more money. Off: deals just go through.");
     settings.Toggle("Hand-off Props", &g_handoffProps, [] { g_dirty = true; })
         .Hint("Show the bag and the cash changing hands. Off (default): no floating bag; you still get paid the same.");
+    settings.Button("Clean Up Props", [] { g_cleanupProps = true; Help("Removing every prop ZoeLife made.", 2500); })
+        .Hint("Stall, hand-off bags and cash: use it if something got stuck in the world.");
     settings.Button("Close Menu", [] { if (g_menu) g_menu->SetOpen(false); });
 
     m->SetOpen(wasOpen);
@@ -3636,7 +3920,7 @@ void StepPitch(const Ref& me, int now) {
             if (g_set.stash[g.product] <= 0) return Help(Fmt("You're out of %s. Re-up or switch product (hotbar).", name), 3000);
             if (!HaveBag(g.product)) return Help("~r~You need baggies first.~s~~n~Get 100 for $25 at any gas station.", 4000);
             if (!g.open) {
-                OpenCorner();  // the pitch opens your corner right here (same checks as F11)
+                OpenCorner();  // the pitch opens your corner right here (same checks as End)
                 if (!g.open) return;
             }
             CallBuyer(me, r, now);
@@ -3728,7 +4012,7 @@ void Step() {
         } else if (false && g_autoDreQuan) {
             g_autoDreQuan = false;  // only once a session
             ToggleDreQuan();
-            return;  // the corner opens on the next F11, with the new ped
+            return;  // the corner opens on the next End, with the new ped
         } else {
             OpenCorner();
         }
@@ -3744,6 +4028,7 @@ void Step() {
     Buyer& b = g.buyer;
     if (b.state != BuyerState::None) {
         if (!SafeToTask(b.ped)) {
+            prompt::Remove(b.promptId);
             if (b.state == BuyerState::Dealing) {
                 DropProp(g_dealProps.product, 0);
                 DropProp(g_dealProps.cash, 0);
@@ -3768,7 +4053,22 @@ void Step() {
                 A::SET_PED_KEEP_TASK(b.ped, true);
                 Debug(Fmt("corner: buyer stuck at %.1fm, trying go-to-coord", d).c_str());
             }
-            if (d <= g_set.dealDistance) {
+            // #15: at arm's length, the game's "Sell" prompt on him. Press it to deal; no press in 8 s (or no
+            // prompt at all on this build) and the deal goes ahead like before, so selling never stalls.
+            if (d <= g_set.dealDistance && g_set.sellPrompt && !b.promptDone) {
+                if (!b.promptId && !b.promptAt) {
+                    b.promptAt = now;
+                    A::TASK_STAND_STILL(b.ped, 9000);
+                    const auto& rule = g_set.rules[g.product];
+                    b.promptId = prompt::Add(b.ped, Fmt("Sell %s", rule.name).c_str());
+                    if (!b.promptId) b.promptDone = true;
+                }
+                if (b.promptId && (prompt::Pressed(b.promptId) || now - b.promptAt > 8000)) {
+                    prompt::Remove(b.promptId);
+                    b.promptDone = true;
+                }
+            }
+            if (d <= g_set.dealDistance && (!g_set.sellPrompt || b.promptDone)) {
                 Debug(Fmt("corner: buyer arrived after %d ms%s", now - b.sinceMs, b.fallback ? " (fallback task)" : "").c_str());
                 b.state = BuyerState::Dealing;
                 b.sinceMs = now;
@@ -3798,7 +4098,7 @@ void Step() {
                     g_dealProps.product = HoldProp(g_dealProps.productModel, me);
                     g_dealProps.cash = HoldProp(g_dealProps.cashModel, b.ped);
                 }
-            } else if (now - b.sinceMs > g_set.buyerTimeoutMs) {
+            } else if (!b.promptId && now - b.sinceMs > g_set.buyerTimeoutMs) {  // not while he waits at the Sell prompt
                 Debug(Fmt("corner: buyer gave up at %.1fm (closest %.1fm)", d, b.bestDist).c_str());
                 ReleaseBuyer();  // couldn't reach you
                 g.nextBuyerMs = now + 5000;
@@ -3959,11 +4259,11 @@ float DrawMenuLogo(bool justOpened) {
 }
 
 void ScriptMain(void*) {
-    Log("corner: ZoeLife loaded (F11 corner, PgUp product, PgDn re-up at Boobie, F9 menu, F8 Tal KB)");
+    Log("corner: ZoeLife loaded (End corner, PgUp product, PgDn re-up at Boobie, F9 menu, F1 Tal KB)");
     StyleMenu();
     LoadLogo();
     Log(g_logo ? "corner: ZoeLife logo loaded" : "corner: ZoeLife logo not loaded; text title");
-    if (g_swapIni) EnsureSwapIni();
+    if (g_swapIni && !PswapLoaded()) EnsureSwapIni();  // the swap mod's ini is set up already (jason = tal_kb)
     shvi::vi::EngineBackend backend;
     int lastStep = 0, lastSec = 0;
     bool first = true;
@@ -3980,7 +4280,7 @@ void ScriptMain(void*) {
             g_tipNextMs = 0;  // re-rolls 10-15 minutes from now
             g_sc.start = g_prog.start = g.buyer.sinceMs = g_now;  // keep the hand-off check from sticking
             g_sc.shownUntil = 0;
-            if (first) Help(g_logo ? "ZoeLife loaded. Press F9 for the menu, F5 for the phone." : "ZoeLife loaded (logo file missing: reinstall). Press F9 for the menu.", 8000);
+            if (first) Help(g_logo ? "ZoeLife loaded. Press F9 for the menu, F2 for the phone." : "ZoeLife loaded (logo file missing: reinstall). Press F9 for the menu.", 8000);
             first = false;
         }
         if (g_dirty || !g_menu) BuildMenu();
@@ -4399,7 +4699,7 @@ void OnKey(std::uint32_t vk, int down, void*) {
     const bool first = down && (!held[vk] || nowMs - heldAt[vk] > 1200);
     held[vk] = down != 0;
     if (down) heldAt[vk] = nowMs;
-    if (vk == 0x74 && first) { IPhoneToggle(); return; }  // F5: the trap phone
+    if (vk == 0x71 && first) { IPhoneToggle(); return; }  // F2: the trap phone
     if (vk == 0x72 && first) { g_keyWhere = true; return; }  // F3: scout this spot (phone open or not)
     if (vk == 0x51) IPhoneQ(down != 0);  // Q held 0.4 s with the phone away: the quick wheel
     if (IPhoneOpen() || IPhoneWheelUp()) {  // the phone (or the quick wheel) has the keyboard
@@ -4496,6 +4796,7 @@ extern "C" SHVI_PLUGIN_EXPORT int shvi_plugin_load(const shvi_api* a) {
     const int turfs = corner::LoadTurf(g_set, g_turfPath.c_str());  // before the save: control is per turf
     g_set.saveVersion = 0;
     const bool hadSave = corner::Load(g_set, g_savePath.c_str()) || corner::Load(g_set, (g_savePath + ".bak").c_str());  // stash, money, rep, turf control, properties
+    g_gameHelpBox = g_set.gameHelpBox;
     LifeInit();
     IPhoneInit();
     if (hadSave && g_set.saveVersion < 2 && (g_set.earnings > 0 || g_set.rep > 0)) g_set.introStage = 2;

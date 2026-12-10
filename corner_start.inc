@@ -5,7 +5,7 @@
 //
 // Steps (derived from game state once a second, so reloads, deaths and model swaps can't strand it):
 //   1 Go to Boobie at Jack of Hearts        -> within 35 m of him
-//   2 Stand next to Boobie (the front)      -> introStage reaches 3 (StepIntro hands you the pound)
+//   2 Take the front from Boobie (F9 > Boobie) -> introStage reaches 3 (TakeFrontNow hands you the pound)
 //   3 Drive to the nearest gas station      -> within 40 m of a known station / clerk (skipped if you have baggies)
 //   4 Buy baggies (G / D-pad Right)         -> baggies > 0
 //   5 Get to a hood block, open the corner  -> corner open
@@ -95,11 +95,13 @@ bool GasListNear(float r) {
         if (Dist(g_pos, g2.at) < r) return true;
     return false;
 }
+// How far you are from the register. With a clerk streamed in, only the clerk counts (the prompt used to show
+// anywhere in the store: 12 m from the station's point). No clerk: the station's own point, much tighter.
 float GasPromptDist() {
+    if (g_clerkSeen) return Dist(g_pos, g_clerkAt);
     float best = 1e9f;
     for (const GasStop& g2 : g_gasList) best = std::min(best, Dist(g_pos, g2.at));
-    if (g_clerkSeen) best = std::min(best, Dist(g_pos, g_clerkAt));
-    return best;
+    return best + 8.0f;  // station points are rough: must be within 4 m of one (12 - 8)
 }
 
 // ---- the studio: the booth in the Jack of Hearts club (scouted 2026-12-09, interior 00044F01) -------------
@@ -130,7 +132,7 @@ void GasPromptStep() {
               !g_pitchUp && !(g_sc.active && g_sc.result == 0) && !g_meetPrompt && !(g_menu && g_menu->IsOpen()) && !g_inv.open &&
               !IPhoneOpen() && g.buyer.state == BuyerState::None;
     const bool studio = up && Dist(g_pos, V(kStudioX, kStudioY, kStudioZ)) < 3.5f;
-    up = up && (studio || GasPromptDist() <= 12.0f);
+    up = up && (studio || GasPromptDist() <= (g_clerkSeen ? 3.5f : 12.0f));  // at the register only
     g_atStudio = studio;
     g_gasPrompt = up;
     if (!up) { g_keyGasBuy = false; return; }
@@ -228,12 +230,12 @@ void GuideLines() {
     switch (g_gd.step) {
         case 1:
             goal = "Go meet Boobie at Jack of Hearts.";
-            how = "Follow the GPS (bottom right) and the BOOBIE name tag. Drive there yourself.";
+            how = "Follow the route on your minimap and the BOOBIE name tag. Drive there yourself.";
             g_gd.hasTarget = true; g_gd.target = PlugPos(); g_gd.targetName = "Boobie (Jack of Hearts)";
             break;
         case 2:
             goal = "Get the front from Boobie.";
-            how = Fmt("Walk right up to him (within %.0f m) and stand there. No button: he hands you the pound.", g_set.plugRadius);
+            how = Fmt("Walk right up to him (within %.0f m), then open F9 > Boobie > Take The Front.", g_set.plugRadius);
             g_gd.hasTarget = true; g_gd.target = PlugPos(); g_gd.targetName = "Boobie (Jack of Hearts)";
             break;
         case 3: {
@@ -304,7 +306,12 @@ void ReadPluginKeys(const char* path);
 // Moves every save file into plugins\zoelife\newlife-backup\<time>. Settings (zoelife.ini) and turf stay.
 // True only if every save file that exists was moved (nothing may be saved over otherwise).
 // M0's protagonist-swap.ini: next to the exe, or one or two folders up (Larp\bin\larp.exe -> Larp\M0ModMenu).
+std::string PswapIni();
 std::string M0SwapPath() {
+    {   // the Protagonist Swap Mod (Larp\mods) uses the same keys and re-reads its ini every second
+        const std::string p = PswapIni();
+        if (!p.empty()) return p;
+    }
     char exe[MAX_PATH] = {};
     GetModuleFileNameA(nullptr, exe, MAX_PATH);
     std::string dir = exe;
@@ -380,8 +387,12 @@ void M0WriteKey(const char* key, const std::string& value) {
         Help("Couldn't write M0's settings.", 3000);
         return;
     }
-    Log(Fmt("corner: M0 swap: %s = %s", key, value.c_str()).c_str());
-    Help(Fmt("~g~Saved to M0:~s~ %s = %s. Restart the game to apply.", key, value.c_str()), 4500);
+    Log(Fmt("corner: swap ini (%s): %s = %s", path.c_str(), key, value.c_str()).c_str());
+    if (!PswapIni().empty())
+        Help(Fmt("~g~Saved:~s~ %s = %s. Applies in a second%s.", key, value.c_str(),
+                 std::strcmp(key, "jason_wardrobe") == 0 ? "; save and load once before the wardrobe works" : ""), 4500);
+    else
+        Help(Fmt("~g~Saved to M0:~s~ %s = %s. Restart the game to apply.", key, value.c_str()), 4500);
 }
 
 
@@ -594,10 +605,12 @@ void BuildGuideMenu(ui::Menu& m, ui::Page& root, ui::Page& street, ui::Page& set
     static int talLook = 0;
     static bool jasonWardrobe = true;
     M0ReadSwap(&talLook, &jasonWardrobe);  // show what M0 has now
-    settings.Choice("Tal KB look (M0)", &talLook, {"Look 1", "Look 2", "Look 3", "Look 4"}, [] { M0WriteKey("jason_look", std::to_string(talLook)); })
-        .Hint("Which of Tal KB's outfits M0 dresses you in. Takes effect next game start (M0's F4 menu changes it now).");
-    settings.Toggle("Jason's Wardrobe (M0)", &jasonWardrobe, [] { M0WriteKey("jason_wardrobe", jasonWardrobe ? "on" : "off"); })
-        .Hint("On: clothing stores and Jason's wardrobe dress Tal KB. Off: keep the Tal KB look above. Next game start.");
+    settings.Choice("Tal KB look", &talLook, {"Look 1", "Look 2", "Look 3", "Look 4"}, [] {
+        M0WriteKey("jason_look", std::to_string(talLook));
+        if (jasonWardrobe) { jasonWardrobe = false; M0WriteKey("jason_wardrobe", "off"); }  // a picked look wins over the wardrobe
+    }).Hint("Which of Tal KB's own outfits you wear (turns Wardrobe off). Protagonist Swap Mod: right away. M0: next game start.");
+    settings.Toggle("Jason's Wardrobe", &jasonWardrobe, [] { M0WriteKey("jason_wardrobe", jasonWardrobe ? "on" : "off"); })
+        .Hint("On: clothing stores and the wardrobe dress Tal KB (save and load once after turning it on). Off: keep the Tal KB look above.");
     settings.Toggle("Getting Started guide", &g_life.guideOn, [] {
         if (g_life.guideOn) GuideStart(false);  // steps you've done are skipped
         else { g_gd.step = 0; LifeSave(); }

@@ -106,12 +106,14 @@ struct BlipCatDef {
 // Defaults reproduce what the mod drew before this file existed.
 const BlipCatDef kBlipCats[kBlipCatCount] = {
     {"Boobie (plug)", "plug", 0x84B5D2CCu, 0xFAAB68A9u},           {"Big Loc", "loc", 0u, 0xFAAB68A9u},
-    {"Trap houses", "property", Joaat("blip_safehouse"), 0x97B6F06Cu}, {"Turf: yours", "turf_yours", 0u, 0xFAAB68A9u},
-    {"Turf: rival", "turf_rival", 0u, 0x1857A152u},       {"Turf: open", "turf_open", 0u, 0x4A60B7C0u},
+    {"Trap houses", "property", Joaat("blip_safehouse"), 0x97B6F06Cu}, {"Turf: yours", "turf_yours", 0u, 0x85C4987Bu},
+    // Turf circles: BLIP_STYLE_WAYPOINT, the only style VISE saw draw. The old guesses returned a handle and drew nothing.
+    {"Turf: rival", "turf_rival", 0u, 0x85C4987Bu},       {"Turf: open", "turf_open", 0u, 0x85C4987Bu},
     {"Crew", "crew", 0u, 0xFAAB68A9u},                    {"Gas stations (baggies)", "gas", 0u, 0x7D199FA6u},
-    {"Meets / pickups", "meet", Joaat("blip_safehouse"), 0x1857A152u}, {"Runs", "run", Joaat("blip_safehouse"), 0x1857A152u},
-    {"GPS pin", "gps", 0u, 0x1857A152u},                  {"Yaz (washes money)", "yaz", 0x84B5D2CCu, 0x7D199FA6u},
-    {"Phone: drop-offs", "phone_order", Joaat("blip_safehouse"), 0x1857A152u}, {"Phone: scouted spots", "phone_scout", 0u, 0x0C19DA63u},
+    // Meets, runs, GPS and drop-offs used to share one look ("all pins look alike"): each now has its own icon.
+    {"Meets / pickups", "meet", 0x059A5169u /*blip_emoji_relationship_01*/, 0x1857A152u}, {"Runs", "run", 0x682549AAu /*blip_car*/, 0x1857A152u},
+    {"GPS pin", "gps", 0xEBF152EBu /*blip_activity_racing_class_street*/, 0x0C19DA63u}, {"Yaz (washes money)", "yaz", 0x84B5D2CCu, 0x7D199FA6u},
+    {"Phone: drop-offs", "phone_order", 0xB937A2EFu /*blip_taxi*/, 0x1857A152u}, {"Phone: scouted spots", "phone_scout", 0u, 0x0C19DA63u},
 };
 
 int g_blipSprite[kBlipCatCount] = {};  // index into BlipSprites()
@@ -234,6 +236,16 @@ int BlipAddRadius(int cat, const Vec3& at, float radius) {
     if (!h) h = A::BLIP_ADD_FOR_RADIUS(kBlipCats[cat].defStyle, at, radius, false);
     if (!h) h = A::BLIP_ADD_FOR_RADIUS(kBlipArea, at, radius, false);
     BlipDress(h, cat);
+    // One style for all turf now (the only one that draws), so colour tells them apart: yours green, rival red, open white.
+    if (h && Has("_BLIP_OVERRIDE_COLOUR")) {
+        const std::uint32_t col = cat == kBcTurfYours ? 0x30A77F66u : cat == kBcTurfRival ? 0x333FC632u : 0x41DD2EAFu;
+        const shvi_api* a = shvi::api();
+        a->native_init(shvi::sdk::EngineHash("_BLIP_OVERRIDE_COLOUR"));
+        a->native_push64(static_cast<std::uint32_t>(h));
+        a->native_push64(1);
+        a->native_push64(col);
+        a->native_call();
+    }
     return h;
 }
 // BLIP_ADD_FOR_ENTITY likewise (crew).
@@ -354,7 +366,8 @@ void BlipApplyAll() {
     if (g_gpsBlip) {
         DropBlip(g_gpsBlip);
         const Vec3& at = g_lr.trackAt;
-        g_gpsBlip = BlipAddAt(kBcGps, V(at.x, at.y, at.z != 0.0f ? at.z : g_pos.z));
+        if (g_gpsFollowPlug && Valid(g_plug.ped) && A::DOES_ENTITY_EXIST(g_plug.ped)) g_gpsBlip = BlipAddEntity(kBcGps, g_plug.ped);
+        if (!g_gpsBlip) g_gpsBlip = BlipAddAt(kBcGps, V(at.x, at.y, at.z != 0.0f ? at.z : g_pos.z));
     }
     // crew + backup
     auto reblip = [](const Ref& r) {

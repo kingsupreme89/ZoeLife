@@ -123,10 +123,12 @@ void InvRunAction(const InvItem& it, int side, const std::string& act) {
 }
 
 void HotStep();
+void GpsRetry();
 // Script thread, every frame while open (and once per frame to catch the open key).
 void InvStep() {
     const unsigned k = g_invKeys.exchange(0);
     if (k & IkToggle) InvOpen(!g_inv.open);
+    GpsRetry();
     if (!g_inv.open) HotStep();
     if (!g_inv.open) return;
     if (g_menu && g_menu->IsOpen()) { InvOpen(false); return; }  // F9 wins
@@ -392,7 +394,7 @@ bool InvPad(unsigned short pressed, unsigned short fire) {
 
 // Keyboard, from OnKey (window thread). True: the key was the inventory's.
 bool InvKey(std::uint32_t vk, bool first) {
-    if ((vk == 0x49 || vk == VK_F2) && first) { g_invKeys |= IkToggle; return true; }  // I or F2
+    if (vk == 0x49 && first) { g_invKeys |= IkToggle; return true; }  // I (F2 is the Trap Phone now)
     if (!g_invOpenAtomic) return false;
     unsigned k = 0;
     switch (vk) {

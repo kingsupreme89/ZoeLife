@@ -6,6 +6,15 @@ A street-life roleplay mod for GTA VI on PC. Start broke, get fronted by a plug,
 
 ## What's new in this build
 
+### Tal KB and clothes (2026-12-10)
+- **Tal KB now comes from the Protagonist Swap Mod** (alpha 2.1, by Sweet-Victory, GPL-3; get it from its own Releases page). Put `protagonist-swap.dll` (from its `for-Darner` folder) in `Larp\mods`. Larp loads it by itself; do **not** use its `winmm.dll` build, which would replace RTXMFG's.
+- **F1** turns Tal KB on or off. The swap mod's own menu is **F5**, the same key as Kerosene's.
+- **Clothes:** `jason_wardrobe = on` in `Larp\mods\protagonist-swap.ini` (already set). The in-game wardrobe and shops then dress Tal KB on his own body.
+  - The first time: **save the game, then load that save once.**
+  - To keep an outfit, save it as an outfit at the wardrobe, then save the game.
+  - To pick one of Tal KB's own outfits instead, use F5 > Outfit (this turns Wardrobe off).
+- ZoeLife's own Tal KB look code, which froze the game, stays off while the swap mod is loaded.
+
 ### Build 11 notes
 - **Real wallet cash.** Sales now pay your real in-game wallet, using the game's own add-cash call (the same one M0 used). Real Money turns itself on once when the mod can read your wallet (it tests with $1 first). With Dirty Money on, only clean money goes in, so have Yaz wash it. It only runs on the current game version; after a game update it switches itself off and your money stays as drug money. shvi.log shows a "direct cash" line for every payment.
 - **Start New Life, no restart.** F9 > Start New Life (press twice) now starts you over right away. Your old save is backed up in plugins\zoelife
@@ -654,3 +663,15 @@ You have to stand right next to him. If you owe him money, pay first. If he is o
 
 **F11 says nobody's buying out here.**
 Sell anywhere is off (sell_anywhere=0 in zoelife.ini), and you are outside any turf. Use F9 > Street > Territory to find a hood block and set the GPS, or mark the spot you're on as hood turf from that page.
+
+## Game menus, GPS and the D-pad (2026-12-10)
+
+- **Wardrobe, clothing shops, cutscenes:** while the game has taken your control away, every ZoeLife key and D-pad press is left to the game, and the phone and F9 menu put themselves away. No more "You're not hungry." or "Gun 1 of 2" popping up while you browse clothes.
+- **GPS from the phone:** picking a place in the phone now shows "Setting GPS..." for a moment, then drops the pin and the minimap route. (Before, a GPS set from the phone could silently fail.)
+
+## Map, texts and the gas store (2026-12-10, later)
+
+- **Turf circles** use the one map style the game is known to draw. Colour says who runs a block: green yours, red a rival, white nobody's.
+- **Client texts drop a pin.** A drop-off pin goes on the map as soon as the text comes in, not only after you accept.
+- **GPS to any game blip:** open the pause map, put your marker on any game icon (a store, a mission, anything), then in the phone go to **Maps** and pick **My map marker** at the top. Our own places (Boobie, Yaz, your blocks, drop-offs) are listed under it, so either can be the GPS target.
+- **Baggies at the gas station:** the "press G" prompt only shows at the register (within a few steps of the clerk), not everywhere in the store.

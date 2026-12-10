@@ -5,10 +5,10 @@
 | Action | Key |
 |---|---|
 | Open / close the menu | **F9** |
-| Open / close your corner (on your turf) | **F11** |
+| Open / close your corner (on your turf) | **End** |
 | Next product (weed → lean → meth → coke) | **Page Up** |
 | Re-up from Boobie (standing with him) | **Page Down** |
-| Play as Dre'Quan / switch back | **F8** |
+| Play as Tal KB / switch back (needs the Protagonist Swap Mod) | **F1** |
 
 **In the menu**
 
@@ -31,7 +31,7 @@ Hold **R3** (click the right stick), then press:
 | Re-up from Boobie | **R3 + D-pad Down** |
 | Call backup (fills your car to 3) | **R3 + Cross ✕** [A] |
 | Clear the GPS | **R3 + Square □** [X] |
-| Play as Dre'Quan / switch back | **Hold R3 + Triangle** [Y] for half a second |
+| Play as Tal KB / switch back (needs the Protagonist Swap Mod) | **Hold R3 + Triangle** [Y] for half a second |
 | Show this list on screen | **Hold R3 alone** for a moment |
 
 **In the menu**
@@ -82,7 +82,7 @@ Hold **R3** (click the right stick), then press:
 ## Hotbar (bottom of the screen)
 - Your first 5 pocket slots appear at the bottom centre. It dims after a few seconds and brightens again when something changes.
 - Switch slots with **1–5** on the keyboard, or **D-pad Left/Right** on a pad (when you're not aiming at anyone). Landing on a product makes it the one you sell; a green line marks it.
-- Inventory: **I**, **F2**, or **R3 + B/Circle**.
+- Inventory: **I** or **R3 + B/Circle**.
 
 ## LT target menu (aim at someone)
 - A list of options appears beside the crosshair. Move through it with **D-pad Up/Down** or the **arrow keys**, then press **D-pad Right** or **G** to do it.

@@ -123,17 +123,23 @@ struct Settings {
     int gangCost = 10000;
     int frontUnits = 128;                // a pound of weed, in eighths
     long long frontPrice = 2500;         // what you owe for it
-    int frontDueMinutes = 200;            // minutes of play before Boobie wants his money
-    int lateFeePct = 10;                 // added to the debt every 10 minutes late
+    int frontDueMinutes = 144;            // minutes of play before Boobie wants his money (144 = 3 in-game days)
+    int lateFeePct = 5;                  // % of the front added once per in-game day late (flat, no compounding)
+    bool sellPrompt = true;              // sell_prompt: press the game's "Sell" prompt on a buyer (auto after 8 s)
+    bool cornerStall = true;             // corner_stall: stool + cooler set down when a corner opens
+    bool gameHelpBox = true;             // game_help_box: short notices in the game's own help box
+    long long dirtyThreshold = 5000;     // dirty_threshold: a bust only takes half of the dirty cash ABOVE this
     bool sellAnywhere = true;            // corners work anywhere; off your block the local gang notices
     int hotSnitchMul = 3;                // snitch chance times this on a hot spot
     int hotWantedLevel = 2;              // stars when someone snitches on a hot spot
     int controlPerUnit = 1;              // turf control gained per unit sold there
-    std::uint32_t keyToggle = 0x7A;      // F11: open or close the corner
+    std::uint32_t keyToggle = 0x23;      // End: open or close the corner
     std::uint32_t keyProduct = 0x21;     // Page Up: next product
     std::uint32_t keyResupply = 0x22;    // Page Down: deal with the plug (when you're with him)
     std::uint32_t keyMenu = 0x78;        // F9: the menu (F10 belongs to another mod)
-    std::uint32_t keyModel = 0x77;       // F8: Tal KB
+    std::uint32_t keyModel = 0x70;       // F1: Tal KB
+    std::uint32_t sonarHash = 0x4BAA6154u;  // buyer_sonar_hash: minimap ping on a buyer walking up (0 = off; type hash is a guess)
+    int radarZoomDeal = 600;             // radar_zoom_deal: minimap zoom while a corner is open (0 = leave it)
     bool debugLog = true;                // write every buyer search and deal step to shvi.log
     bool allowTeleport = false;          // menu "go there" buttons (for testing)
 };
@@ -269,12 +275,13 @@ inline long long PayDebt(Settings& s, long long amount) {
 }
 inline bool Late(const Settings& s) { return s.debt > 0 && s.debtMinutes >= s.frontDueMinutes; }
 // A minute of play went by. Returns true when a late fee was just added.
+constexpr int kGameDayMinutes = 48;  // real minutes per in-game day (GTA standard 2 s per game minute; unverified on VI)
 inline bool DebtMinute(Settings& s) {
     if (s.debt <= 0) return false;
     ++s.debtMinutes;
     const int over = s.debtMinutes - s.frontDueMinutes;
-    if (over > 0 && over % 10 == 0) {
-        s.debt += s.debt * s.lateFeePct / 100;
+    if (over > 0 && over % kGameDayMinutes == 0 && s.lateFees < 10) {  // tester: compounding every 10 min ate sessions
+        s.debt += s.frontPrice * s.lateFeePct / 100;
         ++s.lateFees;
         return true;
     }
@@ -547,6 +554,10 @@ inline void Apply(Settings& s, const std::string& key, const std::string& val) {
     else if (key == "front_price") s.frontPrice = std::strtoll(val.c_str(), nullptr, 10);
     else if (key == "front_due_minutes") s.frontDueMinutes = n;
     else if (key == "late_fee_pct") s.lateFeePct = n;
+    else if (key == "dirty_threshold") s.dirtyThreshold = n;
+    else if (key == "sell_prompt") s.sellPrompt = n != 0;
+    else if (key == "corner_stall") s.cornerStall = n != 0;
+    else if (key == "game_help_box") s.gameHelpBox = n != 0;
     else if (key == "gang") s.gang = n != 0;
     else if (key == "gang_name") s.gangName = val;
     else if (key == "corner_radius") s.cornerRadius = f;
@@ -574,6 +585,8 @@ inline void Apply(Settings& s, const std::string& key, const std::string& val) {
     else if (key == "key_resupply") s.keyResupply = static_cast<std::uint32_t>(n);
     else if (key == "key_menu") s.keyMenu = static_cast<std::uint32_t>(n);
     else if (key == "key_model") s.keyModel = static_cast<std::uint32_t>(n);
+    else if (key == "buyer_sonar_hash") s.sonarHash = static_cast<std::uint32_t>(std::strtoul(val.c_str(), nullptr, 0));  // full 32-bit hash
+    else if (key == "radar_zoom_deal") s.radarZoomDeal = static_cast<int>(n);
     else if (key == "debug_log") s.debugLog = n != 0;
     else if (key == "allow_teleport") s.allowTeleport = n != 0;
 }

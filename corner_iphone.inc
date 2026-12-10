@@ -1,5 +1,5 @@
 // ---- the trap phone: an iPhone-style hub for everything the base game doesn't have ---------------------------
-// Opens with D-pad Left (shortcut mode) or F5. While it's up: D-pad / arrows move, A / Enter select, B / Backspace
+// Opens with D-pad Left (shortcut mode) or F2. While it's up: D-pad / arrows move, A / Enter select, B / Backspace
 // back, Y / Space the second action, L1-R1 / Q-E change tabs. Lock screen -> home screen -> apps, each zooming out
 // of its icon. Drawn with the core's UI_DRAW_SHAPE (rounded, gradient, circle, shadow, clip). Sounds are made in
 // memory and played with winmm (the game has no sound natives); rumble goes to Xbox pads through XInput.
@@ -147,6 +147,10 @@ const AppDef kApps[AppCount] = {
     {"Chirp", true, 0, 0, false},  // the city's feed (corner_chirp.inc)
 };
 struct Client { std::string name; int product = 0; int deals = 0; };
+// Referrals (#24): names a regular sent your way this session. Some are undercover. Not saved: after a restart
+// they're ordinary clients.
+std::vector<std::string> g_referrals;
+bool IsReferral(const std::string& n) { return std::find(g_referrals.begin(), g_referrals.end(), n) != g_referrals.end(); }
 struct Order { std::string who; int product = 0; int units = 0; long long pay = 0; Vec3 at{}; std::string place; ULONGLONG until = 0; bool cop = false; bool shoes = false; int shoe = 0; bool setup = false;
                bool answered = false;   // answered: you took it (Accept / a counter that landed): no more haggling
                long long fee = 0; float miles = 0;
@@ -511,6 +515,7 @@ void NewOrder(const std::string& who, int product, bool fromBlast, bool shoes) {
         o.pay = std::max<long long>(kSneakers[best].base, g_life.shoePrice[best]) * 115 / 100;
     } else {
         o.units = product == corner::Weed ? g_rng.Range(2, 8) : g_rng.Range(1, 4);
+        if (g_set.stash[product] > 0) o.units = std::min(o.units, g_set.stash[product]);  // never more than you carry
         o.pay = UnitPrice(product) * o.units * 135 / 100;  // drop-offs pay more
     }
     // somewhere real: a turf center (streets), or near you
@@ -526,7 +531,7 @@ void NewOrder(const std::string& who, int product, bool fromBlast, bool shoes) {
     o.pay = o.pay * (100 + CloutPayPct()) / 100;  // clout: people pay more to buy from somebody known
     ApplyDeliveryFee(o);                           // over a mile out: they pay for the drive
     o.until = GetTickCount64() + 8 * 60000ULL;
-    o.cop = g_rng.Chance(3 + g.blastHeat / 4 + (fromBlast ? 2 : 0) + BurnCopPct());
+    o.cop = g_rng.Chance(3 + g.blastHeat / 4 + (fromBlast ? 2 : 0) + BurnCopPct() + (IsReferral(who) ? 15 : 0));  // referrals: could be a narc
     o.setup = !o.cop && g_rng.Chance(fromBlast ? 4 : 7);  // once in a while it's a lick
     g.orders.push_back(o);
     Logf(Fmt("order from %s: %s x%d for %s at %s (%.0f,%.0f)%s%s", who.c_str(), shoes ? kSneakers[o.shoe].name : ProductName(product), o.units,
@@ -692,24 +697,17 @@ void WalkIns() {
     if (--wait > 0) return;
     wait = g_rng.Range(3, 7);
     if (g.orders.size() >= 3 || g.dnd) return;
-    std::string who;
-    int prod = corner::Weed;
+    // Tester (Build 9): orders came in before the intro was done, from strangers, for product you didn't have.
+    // Now: nothing until Boobie's intro and the Getting Started guide are finished, only people who bought from
+    // you at least twice text you, and only for something you're carrying.
+    if (g_set.introStage < 3 || (g_life.guideOn && !g_life.guideDone)) return;
     std::vector<const Client*> ok;
-    for (const auto& c : g.clients) if (c.deals >= 0) ok.push_back(&c);
-    if (!ok.empty() && g_rng.Chance(75)) {
-        const Client* c = ok[static_cast<std::size_t>(g_rng.Range(0, static_cast<int>(ok.size()) - 1))];
-        who = c->name; prod = c->product;
-    } else {
-        who = kStreetNames[g_rng.Range(0, 29)];
-        if (FindClient(who)) who += Fmt(" %d", g_rng.Range(2, 9));
-        g.clients.push_back({who, prod, 0});
-        if (g.clients.size() > 40) g.clients.erase(g.clients.begin());
-    }
-    // what they want: something you're allowed to sell, often what you have
-    std::vector<int> can;
-    for (int p = 0; p < corner::ProductCount; ++p) if (corner::Level(g_set) >= g_set.rules[p].unlockLevel) can.push_back(p);
-    if (g_rng.Chance(40) && !can.empty()) prod = can[static_cast<std::size_t>(g_rng.Range(0, static_cast<int>(can.size()) - 1))];
-    if (corner::Level(g_set) < g_set.rules[prod].unlockLevel) prod = corner::Weed;
+    for (const auto& c : g.clients) if (c.deals >= 2 && g_set.stash[c.product] > 0) ok.push_back(&c);
+    if (ok.empty()) return;
+    const Client* c = ok[static_cast<std::size_t>(g_rng.Range(0, static_cast<int>(ok.size()) - 1))];
+    const std::string who = c->name;
+    const int prod = c->product;
+    if (corner::Level(g_set) < g_set.rules[prod].unlockLevel) return;
     int pairs = 0; for (int i = 0; i < kSneakerCount; ++i) pairs += g_life.shoes[i];
     Logf("walk-in text from " + who);
     NewOrder(who, prod, false, pairs > 0 && g_rng.Chance(20));
@@ -858,6 +856,13 @@ void ScoutLoad() {
 struct Place { std::string name; Vec3 at; };
 std::vector<Place> Places() {
     std::vector<Place> v;
+    // Any game blip: put your marker on it in the pause map, then pick this. (The game won't list its own blips
+    // reliably on this build, but its waypoint is readable.) Skipped when the marker is the one our GPS set.
+    if (Has("IS_WAYPOINT_ACTIVE") && Has("_GET_WAYPOINT_COORDS") && A::IS_WAYPOINT_ACTIVE()) {
+        const Vec3 w = A::_GET_WAYPOINT_COORDS();
+        const bool ours = g_lr.track >= 0 && std::fabs(w.x - g_gpsWaypointAt.x) < 30.0f && std::fabs(w.y - g_gpsWaypointAt.y) < 30.0f;
+        if (!ours && (w.x != 0.0f || w.y != 0.0f)) v.push_back({"My map marker (" + Where(w) + ")", w});
+    }
     if (g_life.homeSet) v.push_back({"Home (stash house)", V(g_life.homeX, g_life.homeY, g_life.homeZ)});
     v.push_back({"Boobie (plug)", PlugPos()});
     if (g_life.yazSet) v.push_back({"Yaz (" + g_life.yazSpot + ")", YazPos()});
@@ -1183,8 +1188,8 @@ void DoReply(const std::string& who, const ReplyOpt& r) {
         case RBoobieOwe: {
             SendReply(who, "What I owe you?");
             const int left = g_set.frontDueMinutes - g_set.debtMinutes;
-            LaterText(who, corner::Late(g_set) ? Fmt("%s and it's growing. You %d minutes late.", Money(g_set.debt).c_str(), -left)
-                                              : Fmt("%s. You got %d minutes. %s", Money(g_set.debt).c_str(), left, left < 30 ? "Clock ticking." : "Don't make me ask."));
+            LaterText(who, corner::Late(g_set) ? Fmt("%s and it's growing. You %s late.", Money(g_set.debt).c_str(), DueText(-left).c_str())
+                                              : Fmt("%s. You got %s. %s", Money(g_set.debt).c_str(), DueText(left).c_str(), left < corner::kGameDayMinutes ? "Clock ticking." : "Don't make me ask."));
             break;
         }
         case RBoobieMoney:
@@ -1252,7 +1257,7 @@ void DoReply(const std::string& who, const ReplyOpt& r) {
         case RCrewFree: {
             SendReply(who, "Who's free?");
             int free = 0;
-            for (int i = 0; i < g_set.crewCount && i < corner::kMaxCrew; ++i) if (!Posted(i) && !CrewBusy(i)) ++free;
+            for (int i = 0; i < g_set.crewCount && i < corner::kMaxCrew; ++i) if (!Posted(i) && !Jailed(i) && !CrewBusy(i)) ++free;
             LaterText(who, g_set.crewCount <= 0 ? "Ain't no crew yet." : free > 0 ? Fmt("%d of us free. Send a drop (PlugBook, Y).", free) : "Everybody busy right now.");
             break;
         }
@@ -1384,7 +1389,7 @@ void SendRunner(int row) {
     if (row < 0 || row >= static_cast<int>(g.orders.size())) return;
     if (g_set.crewCount <= 0) { Help("No crew to send. Put a crew together first (F9 > Gang & Crew).", 3000); return; }
     int who = -1;
-    for (int i = 0; i < g_set.crewCount && i < corner::kMaxCrew; ++i) if (!Posted(i) && !CrewBusy(i)) { who = i; break; }
+    for (int i = 0; i < g_set.crewCount && i < corner::kMaxCrew; ++i) if (!Posted(i) && !Jailed(i) && !CrewBusy(i)) { who = i; break; }
     if (who < 0) { Help("Everybody's busy. Wait for a runner to get back.", 3000); return; }
     Order o = g.orders[static_cast<std::size_t>(row)];
     const bool have = o.shoes ? g_life.shoes[o.shoe] > 0 : g_set.stash[o.product] >= o.units;
@@ -2454,7 +2459,8 @@ void PinsStep() {
     if (!g_showBlips || !Has("BLIP_ADD_FOR_COORDS")) { if (!g_pins.empty() && shvi::script_owner_tick() == SHVI_OK) PinsDrop(); return; }
     struct Want { std::string key; int cat; Vec3 at; };
     std::vector<Want> want;
-    for (const auto& o : g.orders) if (want.size() < kPinMax && (!g_blipFocus || o.answered)) want.push_back({Fmt("order %s @ %.0f,%.0f", o.who.c_str(), o.at.x, o.at.y), kBcOrder, V(o.at.x, o.at.y, g_pos.z)});
+    // every client text pins its drop-off (Deal Focus used to hide them until you said yes)
+    for (const auto& o : g.orders) if (want.size() < kPinMax) want.push_back({Fmt("order %s @ %.0f,%.0f", o.who.c_str(), o.at.x, o.at.y), kBcOrder, V(o.at.x, o.at.y, g_pos.z)});
     if (g.scoutPins && !g_blipFocus)
         for (const auto& sp : g_scout) if (want.size() < kPinMax) want.push_back({Fmt("scout %s @ %.1f,%.1f", kScoutCat[sp.cat], sp.x, sp.y), kBcScout, V(sp.x, sp.y, sp.z)});
     bool same = want.size() == g_pins.size();
@@ -2529,6 +2535,29 @@ void IPhoneStep() {
             if (gt != lastGt || !gtSince) { lastGt = gt; gtSince = t; }
             nowPaused = t - gtSince >= 250;
         }
+        // Wardrobe, clothing shops, cutscenes and other game menus take the player's control away: the D-pad is theirs
+        // then too (the hotbar's "You're not hungry" / "Gun 1 of 2" popped up while browsing the wardrobe).
+        static bool noControl = false; static ULONGLONG ctlOffSince = 0; static bool ctlTrusted = true; static int movingOff = 0;
+        bool ctlOff = false;
+        if (ctlTrusted && Has("IS_PLAYER_CONTROL_ON")) {
+            const shvi_api* a = shvi::api();
+            a->native_init(shvi::sdk::EngineHash("IS_PLAYER_CONTROL_ON"));
+            a->native_push64(static_cast<std::uint32_t>(A::GET_PLAYER_INDEX()));
+            const std::uint64_t* r = a->native_call();
+            ctlOff = r && (*r & 0xFF) == 0;
+            // The address is from VISE's table ("guide"), not proven here. "No control" while you walk or drive means
+            // it reads wrong: never let it lock the mod's keys for good.
+            if (ctlOff && Valid(g_me) && Has("GET_ENTITY_SPEED") && A::GET_ENTITY_SPEED(g_me) > 2.5f) {
+                if (++movingOff > 90) { ctlTrusted = false; ctlOff = false; ip::Logf("IS_PLAYER_CONTROL_ON reads off while you move: ignored for this session"); }
+            } else if (!ctlOff) movingOff = 0;
+        }
+        if (!ctlOff) ctlOffSince = 0;
+        else if (!ctlOffSince) ctlOffSince = t;
+        // Our own deal can take control (hand-off animation, skill check on D-pad Right): never block it then.
+        const bool ourScene = ::g.buyer.state != BuyerState::None || (g_sc.active && g_sc.result == 0) || g_pitchUp;
+        const bool nowNoControl = ctlOff && !ourScene && t - ctlOffSince >= 150;  // not a one-frame blip
+        if (nowNoControl != noControl) { noControl = nowNoControl; ip::Logf(noControl ? "player control off (game menu, wardrobe or scene): phone away, input ignored" : "player control back"); }
+        nowPaused = nowPaused || nowNoControl;
         g_gamePaused = nowPaused;
         if (nowPaused && g_menu && g_menu->IsOpen()) { g_menu->SetOpen(false); g_dirty = true; }  // F9 menu away too
         if (nowPaused != paused) { paused = nowPaused; ip::Logf(paused ? "pause menu up: phone away, input ignored" : "pause menu closed"); }
@@ -2626,11 +2655,23 @@ std::string IPhoneSale(int product, int units, long long paid, int regular) {
         c = &ip::g.clients.back();
     }
     ++c->deals; c->product = product;
-    std::string line = fresh ? Fmt("~n~%s saved your number (PlugBook).", name.c_str()) : std::string();
+    (void)fresh;  // first buy: they're a face. Second buy: they ask for your number (tester: not every buyer)
+    std::string line = c->deals == 2 ? Fmt("~n~%s came back and saved your number (PlugBook).", name.c_str()) : std::string();
     if (g_rng.Chance(20) && g_set.earnings >= paid) {
         g_set.earnings -= paid;
         ip::PayAdd("Corner sale: " + name, paid);
         line += Fmt("~n~%s paid on ~g~TrapPay~s~.", name.c_str());
+    }
+    // #24: a regular (5+ buys) sometimes vouches for somebody. They can text you right away, but one in six
+    // or so is undercover (see NewOrder).
+    if (c->deals >= 5 && g_rng.Chance(15) && ip::g.clients.size() < 40) {
+        std::string ref = ip::kStreetNames[g_rng.Range(0, 29)];
+        if (ip::FindClient(ref)) ref += Fmt(" %d", g_rng.Range(2, 9));
+        if (!ip::FindClient(ref)) {
+            ip::g.clients.push_back({ref, product, 2});
+            ip::g_referrals.push_back(ref);
+            line += Fmt("~n~%s gave your number to %s. ~y~Vouched, not verified.~s~", name.c_str(), ref.c_str());
+        }
     }
     ip::Logf(Fmt("sale: %s bought %d %s for %s%s", name.c_str(), units, ip::ProductName(product), Money(paid).c_str(), fresh ? " (new client)" : ""));
     if (g_rng.Chance(12)) ip::CloutPost(Fmt("Corner's moving. %d %s gone already.", units, ip::ProductName(product)), g_rng.Range(5, 30));
