@@ -316,6 +316,36 @@ void TestHandBones() {
     Help("~g~Hand test logged.~s~ Stand still with empty hands when you press it. Send me the shvi.log lines.", 5000);
 }
 
+// Debug: try the unnamed natives that might draw a road route (research\gps_route.md). One try per press,
+// on the current GPS target (or a point 300 m ahead). Logs the waypoint/route readouts before and after.
+void GpsProbe() {
+    static int step = 0;
+    static int blip = 0;
+    if (!Valid(g_me) || shvi::script_owner_tick() != SHVI_OK) { Help("Try again in a second.", 2000); return; }
+    Vec3 at = g_lr.track >= 0 ? g_lr.trackAt : g_pos;
+    if (g_lr.track < 0) { const float h = A::GET_ENTITY_HEADING(g_me) * 3.14159265f / 180.0f; at.x -= std::sin(h) * 300.0f; at.y += std::cos(h) * 300.0f; }
+    auto E = [](const char* n) { return shvi::sdk::EngineHash(n); };
+    auto readout = [&](const char* when) {
+        const bool wp = shvi::native_exists(E("IS_WAYPOINT_ACTIVE")) && shvi::invoke<bool>(E("IS_WAYPOINT_ACTIVE"));
+        const bool found = shvi::native_exists(E("GET_GPS_BLIP_ROUTE_FOUND")) && shvi::invoke<bool>(E("GET_GPS_BLIP_ROUTE_FOUND"));
+        const int len = shvi::native_exists(E("GET_GPS_BLIP_ROUTE_LENGTH")) ? shvi::invoke<int>(E("GET_GPS_BLIP_ROUTE_LENGTH")) : -1;
+        Log(Fmt("corner: gps probe %d %s: waypoint %d, route found %d, length %d", step, when, wp, found, len).c_str());
+    };
+    if (!blip) blip = BlipAddAt(kBcGps, V(at.x, at.y, at.z != 0.0f ? at.z : g_pos.z));
+    const char* names[] = {"_0x43D5F41AED047FF0", "_0xB8122E322D15FD34", "_0x432C7F795B63E048", "_0x054A6C54798FC8A8"};
+    const int k = step % 4;
+    if (!shvi::native_exists(E(names[k]))) { Log(Fmt("corner: gps probe %d: %s isn't there", step, names[k]).c_str()); ++step; return; }
+    readout("before");
+    if (k == 0) shvi::invoke<void>(E(names[0]), at.x, at.y, at.z, 0);
+    else if (k == 1) Log(Fmt("corner: gps probe ret %d", shvi::invoke<bool>(E(names[1]), blip, true, 0)).c_str());
+    else if (k == 2) Log(Fmt("corner: gps probe ret %d", shvi::invoke<bool>(E(names[2]), blip, true, false)).c_str());
+    else Log("corner: gps probe 4 skipped (needs a Vector3 arg layout)");
+    for (int t = 0; t < 30; ++t) shvi::wait(0);
+    readout("after");
+    Help(Fmt("~g~GPS probe %d (%s) done.~s~ Is there a purple route line on the minimap? Tell me which number.", k + 1, names[k]), 7000);
+    ++step;
+}
+
 void BuildExtrasMenu(ui::Menu& m, ui::Page& settings, ui::Page& root) {
     ui::Page& dbg = m.AddPage("DEBUG / TEST");
     settings.Submenu("Debug / Test", dbg).Hint("Buttons for testing the risky parts. Each one writes what happened to shvi.log.");
@@ -326,6 +356,8 @@ void BuildExtrasMenu(ui::Menu& m, ui::Page& settings, ui::Page& root) {
     dbg.Button("Money Probe (pays up to $800)", [] { MoneyProbe(); });
     dbg.Button("Test Hand Position", [] { TestHandBones(); })
         .Hint("Logs where each possible right-hand bone sits, so props can stay in hands. Stand still, empty hands.");
+    dbg.Button("GPS Route Probe", [] { GpsProbe(); })
+        .Hint("Tries one possible road-route call per press (1 to 4) on your GPS target. Watch the minimap for a route line.");
     dbg.Button("Log Scripts Here", [] { LogScriptsHere(); })
         .Hint("Writes every running game script and your exact spot to shvi.log. Press at the studio mic, then outside.");
     dbg.Button("Log Objects Near Me", [] { NearestObjectModel(true); })
