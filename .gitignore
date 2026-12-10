@@ -1,0 +1,4 @@
+*.asi
+zoelife/
+money_spy/*.log
+__pycache__/
